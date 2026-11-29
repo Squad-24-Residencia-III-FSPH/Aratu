@@ -36,6 +36,7 @@ export type SidebarIconName =
   | 'reports'
   | 'menu'
   | 'add'
+  | 'notifications'
 
 export interface SidebarMenuItem {
   label: string
@@ -246,7 +247,7 @@ function permissionNavigation(profile: Profile | null, permissions: readonly str
     personalItems.push({ label: 'Minhas viagens', icon: 'trips', behavior: 'link', path: PROFILE_HOMES.MOTORISTA.path })
   }
   if (profile === 'GESTOR' && granted.has('dashboard:read')) {
-    personalItems.unshift({ label: 'Início', icon: 'home', behavior: 'link', path: GESTOR_DASHBOARD_PATH })
+    personalItems.unshift({ label: 'Início', icon: 'home', behavior: 'link', path: PROFILE_HOMES.GESTOR.path })
   }
   const groups = [...new Set(visible.map(({ section }) => section))]
   const sections = groups.map((label) => ({

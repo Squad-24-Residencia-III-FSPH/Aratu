@@ -120,7 +120,7 @@ export default function Sidebar({ expanded: desktopExpanded, mobileOpen, onMobil
     );
 
     return (
-      <ListItem disablePadding key={item.label} sx={{ mb: 0.5 }}>
+      <ListItem disablePadding key={item.label} sx={{ mb: 0 }}>
         <Tooltip title={!expanded ? item.label : ''} {...tooltipProps}>
           {content}
         </Tooltip>
@@ -160,29 +160,24 @@ export default function Sidebar({ expanded: desktopExpanded, mobileOpen, onMobil
           },
         }}
       >
-        <Box sx={{ p: expanded ? 2 : 1, pb: 4, height: '100%' }}>
+        <Box sx={{ p: 1, pb: 0, height: '100%' }}>
           <Box
             sx={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: expanded ? 'space-between' : 'center',
-              mb: 1.5,
+              mb: 0.25,
               px: expanded ? 1 : 0,
-              minHeight: 32,
+              minHeight: 20,
             }}
           >
             {expanded && (
               <Typography
-                variant="caption"
-                sx={{
-                  color: '#FF6B00',
-                  fontWeight: 700,
-                  display: 'block',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {roleLabel}
-              </Typography>
+                    variant="caption"
+                    sx={{ color: '#FF6B00', fontWeight: 700, display: 'block', whiteSpace: 'nowrap' }}
+                  >
+                    {roleLabel}
+                  </Typography>
             )}
 
             {!expanded && (
@@ -204,13 +199,13 @@ export default function Sidebar({ expanded: desktopExpanded, mobileOpen, onMobil
             {navigation.topItems.map((item) => renderSidebarItem(item))}
           </List>
 
-          {navigation.showDividerAfterTop && <Divider sx={{ my: 2 }} />}
+          {navigation.showDividerAfterTop && profile !== 'GESTOR' && <Divider sx={{ my: 1 }} />}
 
           {/* Seções Dinâmicas */}
           {navigation.sections.map((section) => (
             <Box key={section.label}>
               {expanded && (
-                <Typography variant="caption" sx={{ color: '#FF6B00', fontWeight: 700, px: 2, mt: section.spaced ? 2 : 1, display: 'block', fontSize: '0.7rem' }}>
+              <Typography variant="caption" sx={{ color: '#FF6B00', fontWeight: 700, px: 2, mt: 0, display: 'block', fontSize: '0.625rem', lineHeight: 1 }}>
                   {section.label}
                 </Typography>
               )}
