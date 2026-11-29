@@ -288,7 +288,7 @@ export default function SolicitacaoPage() {
                     onChange={value => update('requestedDate', value)} required helperText="Escolha o dia desejado." />
                   <FormField label="Horário de saída" type="time" value={values.requestedTime}
                     onChange={value => update('requestedTime', value)} required />
-                  <FormField label="Quantidade de passageiros" type="number" inputMode="numeric" min={1} value={String(values.passengers)}
+                  <FormField label="Passageiros" type="number" inputMode="numeric" min={1} value={String(values.passengers)}
                     onChange={value => update('passengers', Number(value))} required helperText="Inclua todas as pessoas que irão viajar." />
                 </Box>
               </RequestFormSection>

@@ -17,11 +17,20 @@ export function useManagerNotifications(api: ApiRequest, enabled: boolean) {
   }, [api, enabled])
 
   useEffect(() => {
-    if (!enabled) { setFeed(EMPTY_FEED); return }
-    void refresh()
-    const timer = window.setInterval(() => { void refresh() }, 20_000)
-    return () => window.clearInterval(timer)
-  }, [enabled, refresh])
+    if (!enabled) return
+    let active = true
+    const load = async () => {
+      try {
+        const nextFeed = await getManagerNotifications(api)
+        if (active) { setFeed(nextFeed); setError('') }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Não foi possível carregar as notificações.')
+      }
+    }
+    void load()
+    const timer = window.setInterval(() => { void load() }, 20_000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [api, enabled])
 
   const markRead = useCallback(async (item: ManagerNotification) => {
     setFeed(current => ({ ...current, items: current.items.map(entry => entry.id === item.id ? { ...entry, readAt: new Date().toISOString() } : entry), unreadCount: Math.max(0, current.unreadCount - (item.readAt ? 0 : 1)), unreadByHref: { ...current.unreadByHref, [item.href]: Math.max(0, (current.unreadByHref[item.href] ?? 0) - (item.readAt ? 0 : 1)) } }))
@@ -35,5 +44,5 @@ export function useManagerNotifications(api: ApiRequest, enabled: boolean) {
     catch { await refresh() }
   }, [api, refresh])
 
-  return { ...feed, error, refresh, markRead, markAllRead }
+  return { ...(enabled ? feed : EMPTY_FEED), error: enabled ? error : '', refresh, markRead, markAllRead }
 }

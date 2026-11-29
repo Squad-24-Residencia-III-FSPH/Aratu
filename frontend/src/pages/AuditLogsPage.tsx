@@ -14,9 +14,9 @@ const empty: AuditFilters = { from: '', to: '', userId: '', operation: '', table
 const fields = [
   { key: 'from', label: 'Data inicial', type: 'date' },
   { key: 'to', label: 'Data final', type: 'date' },
-  { key: 'userId', label: 'Usuário (ID)', type: 'text' },
+  { key: 'userId', label: 'ID do usuário', type: 'text' },
   { key: 'operation', label: 'Ação', type: 'text' },
-  { key: 'table', label: 'Tipo de registro', type: 'text' },
+  { key: 'table', label: 'Entidade', type: 'text' },
   { key: 'recordId', label: 'ID do registro', type: 'text' },
 ] as const
 const auditEntities: { value: AuditEntityType; label: string }[] = [
@@ -25,7 +25,7 @@ const auditEntities: { value: AuditEntityType; label: string }[] = [
   { value: 'maintenance-order', label: 'Ordem de manutenção' }, { value: 'fueling', label: 'Abastecimento' },
   { value: 'fine', label: 'Multa' }, { value: 'vehicle-document', label: 'Documento do veículo' },
   { value: 'svo-occurrence', label: 'Solicitação SVO' }, { value: 'svo-order', label: 'Ordem SVO' },
-  { value: 'svo-team', label: 'Equipe SVO' }, { value: 'user', label: 'Usuário' }, { value: 'profile', label: 'Perfil de acesso' },
+  { value: 'svo-team', label: 'Equipe SVO' }, { value: 'user', label: 'Usuários' }, { value: 'profile', label: 'Perfil de acesso' },
 ]
 const auditEntityTables: Record<AuditEntityType, string> = {
   vehicle: 'fleet.vehicles', driver: 'fleet.drivers', service: 'fleet.services',

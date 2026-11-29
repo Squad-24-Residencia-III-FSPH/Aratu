@@ -68,7 +68,7 @@ test('Solicitante envia pedido com finalidade e passageiros; serviço fica para 
   await user.type(await screen.findByLabelText(/Finalidade/), 'Atividade institucional')
   await user.type(await screen.findByLabelText(/Necessidades especiais/), 'Acesso sem escadas')
   await user.type(await screen.findByLabelText(/Observações/), 'Avisar na recepção')
-  await user.click(screen.getByRole('button', { name: 'Enviar solicitação' }))
+  await user.click(screen.getByRole('button', { name: 'Enviar para análise' }))
 
   assert.ok(await screen.findByText('Solicitação #42 enviada para análise.'))
   assert.deepEqual(submitted, {
