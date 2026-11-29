@@ -14,6 +14,7 @@ import Security from '@mui/icons-material/Security'
 import AdminPanelSettings from '@mui/icons-material/AdminPanelSettings'
 import MenuIcon from '@mui/icons-material/Menu'
 import AddIcon from '@mui/icons-material/Add'
+import NotificationsNone from '@mui/icons-material/NotificationsNone'
 import type { SvgIconComponent } from '@mui/icons-material'
 import type { SidebarIconName } from './sidebarNavigation'
 
@@ -36,4 +37,5 @@ export const NAVIGATION_ICONS: Record<SidebarIconName, SvgIconComponent> = {
   reports: BarChart,
   menu: MenuIcon,
   add: AddIcon,
+  notifications: NotificationsNone,
 }

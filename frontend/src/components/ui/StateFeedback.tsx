@@ -1,4 +1,5 @@
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/material'
+import RefreshRounded from '@mui/icons-material/RefreshRounded'
 import type { ReactNode } from 'react'
 import type { SxProps, Theme } from '@mui/material'
 
@@ -78,7 +79,13 @@ export default function StateFeedback({
       icon={icon}
       sx={alertSx}
       action={onAction && actionLabel
-        ? <Button color="inherit" onClick={onAction} sx={actionSx ?? { minHeight: 44 }}>{actionLabel}</Button>
+        ? <Button
+            variant="outlined"
+            color="primary"
+            startIcon={actionLabel === 'Tentar novamente' ? <RefreshRounded aria-hidden="true" /> : undefined}
+            onClick={onAction}
+            sx={actionSx ?? { minHeight: 44, whiteSpace: 'nowrap' }}
+          >{actionLabel}</Button>
         : undefined}
     >
       {title && titleSx

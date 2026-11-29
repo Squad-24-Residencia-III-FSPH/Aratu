@@ -36,8 +36,11 @@ async function openLogoutMenu(user) {
 }
 for (const profile of ['ADMINISTRADOR', 'GESTOR', 'SOLICITANTE', 'MOTORISTA', 'ATENDENTE_SVO', 'EQUIPE_SVO']) {
   test(`Sair disponível para ${profile}, desmonta conteúdo e leva ao login`, async () => {
-    let calls = 0
-    globalThis.fetch = async () => { calls++; return Response.json({ mensagem: 'ok' }) }
+    let logoutCalls = 0
+    globalThis.fetch = async (url) => {
+      if (String(url).endsWith('/auth/logout')) logoutCalls++
+      return Response.json({ mensagem: 'ok' })
+    }
     renderFlow(profile)
     const user = userEvent.setup()
     await user.click(await openLogoutMenu(user))
@@ -45,7 +48,7 @@ for (const profile of ['ADMINISTRADOR', 'GESTOR', 'SOLICITANTE', 'MOTORISTA', 'A
     assert.equal(screen.queryByLabelText('Rascunho fictício'), null)
     assert.equal(screen.queryByRole('button', { name: /^Conta de / }), null)
     assert.equal(window.localStorage.getItem(KEY), null)
-    assert.equal(calls, 1)
+    assert.equal(logoutCalls, 1)
     assert.equal(document.activeElement, screen.getByRole('textbox', { name: 'E-mail institucional' }))
     assert.ok(screen.getByText('Você saiu deste navegador.').closest('[role=status]'))
   })

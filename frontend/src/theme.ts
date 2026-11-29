@@ -23,12 +23,29 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           minHeight: 44,
+          border: '1px solid #FF6B00',
+          borderRadius: 8,
+          paddingInline: 16,
+          fontWeight: 600,
+          transition: 'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
           '@media (max-width:599.95px)': { minHeight: 48 },
           '&.Mui-focusVisible': { outline: '2px solid #111827', outlineOffset: 2 },
         },
-        text: { '&.Mui-disabled': { color: '#6b7280' } },
-        outlined: { '&.Mui-disabled': { color: '#6b7280', borderColor: '#9ca3af' } },
-        contained: { '&.Mui-disabled': { color: '#4b5563', backgroundColor: '#e5e7eb' } },
+        text: {
+          borderColor: '#FF6B00',
+          '&:hover': { borderColor: '#b94700', backgroundColor: 'rgba(255, 107, 0, 0.08)' },
+          '&.Mui-disabled': { color: '#6b7280', borderColor: '#9ca3af' },
+        },
+        outlined: {
+          borderColor: '#FF6B00',
+          '&:hover': { borderColor: '#b94700', backgroundColor: 'rgba(255, 107, 0, 0.08)' },
+          '&.Mui-disabled': { color: '#6b7280', borderColor: '#9ca3af' },
+        },
+        contained: {
+          borderColor: '#FF6B00',
+          '&:hover': { borderColor: '#b94700' },
+          '&.Mui-disabled': { color: '#4b5563', backgroundColor: '#e5e7eb', borderColor: '#9ca3af' },
+        },
       },
     },
     MuiOutlinedInput: {

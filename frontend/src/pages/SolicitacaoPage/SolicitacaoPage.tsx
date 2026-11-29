@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
+import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -13,6 +14,7 @@ import {
   DialogContent,
   DialogTitle,
   MenuItem,
+  Paper,
   Stack,
   TablePagination,
   TextField,
@@ -21,7 +23,11 @@ import {
   useTheme,
 } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
+import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined'
 import EditNoteIcon from '@mui/icons-material/EditNote'
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
+import RouteOutlinedIcon from '@mui/icons-material/RouteOutlined'
 import PageHeader from '../../components/ui/PageHeader'
 import StateFeedback from '../../components/ui/StateFeedback'
 import StatusChip from '../../components/ui/StatusChip'
@@ -248,37 +254,81 @@ export default function SolicitacaoPage() {
             />
           </>)}
 
-      <Dialog open={dialogOpen} onClose={closeForm} fullWidth maxWidth="sm" fullScreen={mobileViewport}
+      <Dialog open={dialogOpen} onClose={closeForm} fullWidth maxWidth={editingRequest ? 'sm' : 'md'} fullScreen={mobileViewport}
+        aria-labelledby="request-form-title"
         sx={{ '& .MuiDialog-paper': { m: { xs: 0, sm: 3 }, width: { xs: '100%', sm: undefined }, maxHeight: { xs: '100dvh', sm: 'calc(100% - 64px)' }, borderRadius: { xs: 0, sm: 2 } } }}>
         <Box component="form" onSubmit={event => { void submitRequest(event) }}>
-          <DialogTitle>{editingRequest ? 'Corrigir solicitação' : 'Nova solicitação'}</DialogTitle>
-          <DialogContent dividers>
+          <DialogTitle id="request-form-title" component="div" sx={{ px: { xs: 2, sm: 3 }, pt: { xs: 2, sm: 3 }, pb: 1.5 }}>
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+              <Box aria-hidden="true" sx={{ width: 48, height: 48, flexShrink: 0, display: 'grid', placeItems: 'center', borderRadius: 2, bgcolor: 'rgba(255, 107, 0, 0.10)', color: 'primary.dark' }}>
+                {editingRequest ? <EditNoteIcon /> : <AddIcon />}
+              </Box>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography component="h2" variant="h6" sx={{ fontWeight: 700 }}>
+                  {editingRequest ? 'Corrigir solicitação' : 'Nova solicitação de viagem'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 400 }}>
+                  {editingRequest ? 'Atualize as informações solicitadas pelo Gestor.' : 'Informe os detalhes do deslocamento para enviar o pedido ao Gestor.'}
+                </Typography>
+              </Box>
+            </Stack>
+          </DialogTitle>
+          <DialogContent dividers sx={{ px: { xs: 2, sm: 3 }, py: 2.5 }}>
+            {!editingRequest && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>
+              Os campos marcados com * são obrigatórios.
+            </Typography>}
             {editingRequest?.decisionReason && <Alert severity="warning" sx={{ mb: 2 }}>
               <strong>Observação do Gestor:</strong> {editingRequest.decisionReason}
             </Alert>}
             {formError && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{formError}</Alert>}
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
-              <FormField label="Data da viagem" type="date" value={values.requestedDate}
-                onChange={value => update('requestedDate', value)} required />
-              <FormField label="Horário" type="time" value={values.requestedTime}
-                onChange={value => update('requestedTime', value)} required />
-              <FormField label="Passageiros" type="number" inputMode="numeric" value={String(values.passengers)}
-                onChange={value => update('passengers', Number(value))} required />
-              <FormField label="Origem" value={values.origin} onChange={value => update('origin', value)} required />
-              <FormField label="Destino" value={values.destination} onChange={value => update('destination', value)} required />
-              <FormField label="Finalidade" value={values.purpose} onChange={value => update('purpose', value)} required sx={{ gridColumn: { sm: '1 / -1' } }} />
-              <FormField label="Necessidades especiais" value={values.specialRequirements}
-                onChange={value => update('specialRequirements', value)} multiline minRows={2}
-                helperText="Descreva adaptações ou apoio necessários para a viagem." sx={{ gridColumn: { sm: '1 / -1' } }} />
-              <FormField label="Observações" value={values.notes} onChange={value => update('notes', value)}
-                multiline minRows={2} sx={{ gridColumn: { sm: '1 / -1' } }} />
-            </Box>
+            <Stack spacing={2}>
+              <RequestFormSection step="1" title="Planeje a viagem" description="Quando será o deslocamento e quantas pessoas irão?" icon={<CalendarMonthOutlinedIcon />}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+                  <FormField label="Data da viagem" type="date" value={values.requestedDate}
+                    onChange={value => update('requestedDate', value)} required helperText="Escolha o dia desejado." />
+                  <FormField label="Horário de saída" type="time" value={values.requestedTime}
+                    onChange={value => update('requestedTime', value)} required />
+                  <FormField label="Passageiros" type="number" inputMode="numeric" min={1} value={String(values.passengers)}
+                    onChange={value => update('passengers', Number(value))} required helperText="Inclua todas as pessoas que irão viajar." />
+                </Box>
+              </RequestFormSection>
+              <RequestFormSection step="2" title="Defina o trajeto" description="Informe os locais de partida e chegada." icon={<PlaceOutlinedIcon />}>
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+                  <FormField label="Origem" value={values.origin} onChange={value => update('origin', value)} required placeholder="De onde será a partida?" />
+                  <FormField label="Destino" value={values.destination} onChange={value => update('destination', value)} required placeholder="Para onde será a viagem?" />
+                </Box>
+              </RequestFormSection>
+              <RequestFormSection step="3" title="Conte o objetivo" description="Essas informações ajudam o Gestor a analisar seu pedido." icon={<GroupsOutlinedIcon />}>
+                <Stack spacing={2}>
+                  <FormField label="Finalidade da viagem" value={values.purpose} onChange={value => update('purpose', value)} required
+                    multiline minRows={2} placeholder="Explique o motivo do deslocamento." />
+                  <FormField label="Necessidades especiais (opcional)" value={values.specialRequirements}
+                    onChange={value => update('specialRequirements', value)} multiline minRows={2}
+                    helperText="Descreva adaptações ou apoio necessários para a viagem." />
+                  <FormField label="Observações adicionais (opcional)" value={values.notes} onChange={value => update('notes', value)}
+                    multiline minRows={2} placeholder="Inclua alguma informação importante para a análise." />
+                </Stack>
+              </RequestFormSection>
+              <Paper variant="outlined" component="section" aria-label="Prévia do pedido" sx={{ p: 2, borderRadius: 2, bgcolor: '#f8fafc', borderColor: '#e2e8f0' }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
+                  <RouteOutlinedIcon fontSize="small" color="primary" aria-hidden="true" />
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Prévia do pedido</Typography>
+                </Stack>
+                <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                  {values.origin.trim() || 'Origem'} <Box component="span" sx={{ color: 'primary.main', px: 0.75 }}>→</Box> {values.destination.trim() || 'Destino'}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  {values.requestedDate ? formatCalendarDate(values.requestedDate) : 'Data não definida'}
+                  {values.requestedTime ? ` · ${values.requestedTime}` : ''} · {values.passengers >= 1 ? `${values.passengers} ${values.passengers === 1 ? 'passageiro' : 'passageiros'}` : 'Quantidade de passageiros não definida'}
+                </Typography>
+              </Paper>
+            </Stack>
           </DialogContent>
           <DialogActions sx={{ p: 2, pb: 'max(16px, env(safe-area-inset-bottom))' }}>
             <Button onClick={closeForm} disabled={saving} sx={{ minHeight: 48 }}>Cancelar</Button>
             <Button type="submit" variant="contained" disabled={saving}
               aria-busy={saving} sx={{ minHeight: 48 }}>
-              {saving ? 'Enviando…' : editingRequest ? 'Reenviar para análise' : 'Enviar solicitação'}
+              {saving ? 'Enviando…' : editingRequest ? 'Reenviar para análise' : 'Enviar para análise'}
             </Button>
           </DialogActions>
         </Box>
@@ -303,6 +353,32 @@ export default function SolicitacaoPage() {
           <Button onClick={() => setSelectedId(null)} sx={{ minHeight: 48 }}>Fechar</Button>
         </DialogActions>
       </Dialog>
+    </Box>
+  )
+}
+
+function RequestFormSection({ step, title, description, icon, children }: {
+  step: string
+  title: string
+  description: string
+  icon: ReactNode
+  children: ReactNode
+}) {
+  const titleId = `request-form-section-${step}`
+  return (
+    <Box component="section" aria-labelledby={titleId} sx={{ p: { xs: 1.5, sm: 2 }, border: '1px solid #e2e8f0', borderRadius: 2 }}>
+      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'flex-start', mb: 2 }}>
+        <Box aria-hidden="true" sx={{ width: 36, height: 36, display: 'grid', placeItems: 'center', flexShrink: 0, borderRadius: 1.5, bgcolor: 'rgba(255, 107, 0, 0.10)', color: 'primary.dark' }}>
+          {icon}
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography id={titleId} component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+            {step}. {title}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">{description}</Typography>
+        </Box>
+      </Stack>
+      {children}
     </Box>
   )
 }

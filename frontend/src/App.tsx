@@ -31,6 +31,7 @@ import SvoTeamsPage from './pages/svoTeamsPage/SvoTeamsPage';
 import VehicleDocumentsPage from './pages/vehicleDocumentsPage/VehicleDocumentsPage';
 import FinesPage from './pages/finesPage/FinesPage';
 import StateFeedback from './components/ui/StateFeedback';
+import SvoNotificationsPage from './pages/svoNotificationsPage/SvoNotificationsPage';
 
 function LoginRoute() {
   const { session, authorizationError, refreshAuthorization } = useAuth();
@@ -115,6 +116,7 @@ function PrivateRoute() {
   if (decision.kind === 'dashboard') return <Layout><GestorDashboardPage /></Layout>
   if (decision.kind === 'svo-orders') return <Layout><SvoOrdersPage /></Layout>
   if (decision.kind === 'svo-team-orders') return <Layout><SvoTeamOrdersPage /></Layout>
+  if (decision.kind === 'svo-notifications') return <Layout><SvoNotificationsPage /></Layout>
   if (decision.kind === 'request-analysis') return <Layout><RequestAnalysisPage /></Layout>
   return (
     <Layout>

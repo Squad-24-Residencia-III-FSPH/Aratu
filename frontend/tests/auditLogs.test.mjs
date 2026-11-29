@@ -69,12 +69,14 @@ test('envia contrato da API com pageSize e transforma data final inclusiva em ex
   fireEvent.change(screen.getByLabelText('Data inicial'), { target: { value: filters.from } })
   fireEvent.change(screen.getByLabelText('Data final'), { target: { value: filters.to } })
   await user.type(screen.getByLabelText('ID do usuário'), filters.userId)
-  await user.type(screen.getByLabelText('Ação'), filters.operation)
-  await user.type(screen.getByLabelText('Entidade'), filters.table)
+  await user.click(screen.getByLabelText('Ação'))
+  await user.click(screen.getByRole('option', { name: 'Registro atualizado' }))
+  await user.click(screen.getByLabelText('Entidade'))
+  await user.click(screen.getByRole('option', { name: 'Veículo' }))
   await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
   assert.ok(await screen.findByText('Gestor QA'))
   assert.equal(screen.queryByRole('columnheader', { name: 'Resumo' }), null)
-  assert.ok(screen.getByText(/Horário de Maceió \(America\/Maceio\)/))
+  assert.equal(screen.queryByText(/Horário de Maceió \(America\/Maceio\)/), null)
 })
 
 test('cliente envia os nomes de campos do contrato e descarta propriedades não contratadas', async () => {
@@ -153,18 +155,16 @@ test('período acima de 366 dias é avisado antes da chamada à API', async () =
   assert.equal(calls, 1)
 })
 
-test('associa erro de formato ao campo de ação sem marcar os outros filtros inválidos', async () => {
+test('selecionar uma ação mantém os outros filtros válidos', async () => {
   const user = mount(async () => Response.json(page()))
   await screen.findByRole('table')
-  await user.type(screen.getByLabelText('Ação'), 'invalid')
+  await user.click(screen.getByLabelText('Ação'))
+  await user.click(screen.getByRole('option', { name: 'Cadastro criado' }))
   await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
   const action = screen.getByLabelText('Ação')
   const entity = screen.getByLabelText('Entidade')
-  const alert = screen.getByRole('alert')
-  assert.equal(action.getAttribute('aria-invalid'), 'true')
-  assert.equal(entity.getAttribute('aria-invalid'), 'false')
-  assert.ok(action.getAttribute('aria-describedby').includes(alert.id))
-  assert.ok(alert.textContent.includes('letras maiúsculas'))
+  assert.notEqual(action.getAttribute('aria-invalid'), 'true')
+  assert.notEqual(entity.getAttribute('aria-invalid'), 'true')
 })
 
 test('usa a paginação retornada pelo backend, fallback do usuário e detalhes com máscara da API', async () => {
