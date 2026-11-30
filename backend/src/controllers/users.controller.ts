@@ -67,6 +67,16 @@ export function createUsersController(service: UsersService) {
       })
     },
 
+    /** Retorna as opções de vínculo institucional. */
+    listSectors(_req: Request, res: Response, next: NextFunction): Promise<void> {
+      return respondWithDomainErrors(res, next, () => service.listSectors())
+    },
+
+    /** Cadastra um setor institucional. */
+    createSector(req: Request, res: Response, next: NextFunction): Promise<void> {
+      return respondWithDomainErrors(res, next, () => service.createSector(bodyRecord(req.body), req.usuario?.id ?? ''), 201)
+    },
+
     /** Retorna o detalhe de um usuário pelo identificador da rota. */
     getById(req: Request, res: Response, next: NextFunction): Promise<void> {
       return respondWithDomainErrors(res, next, () => service.getUser(String(req.params.id)))

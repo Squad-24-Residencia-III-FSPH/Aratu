@@ -400,6 +400,7 @@ export async function createSvoOrderDispatch(
       occurrenceId: input.occurrenceId.trim(),
       teamId: input.teamId.trim(),
       vehicleId: input.vehicleId.trim(),
+      ...(input.expectedRevision === undefined ? {} : { expectedRevision: input.expectedRevision }),
     }),
   })
 

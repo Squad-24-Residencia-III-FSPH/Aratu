@@ -45,8 +45,11 @@ export interface DriverHistoryEvent {
 
 /** Detalhe do motorista enriquecido com sua linha do tempo operacional sanitizada. */
 export interface DriverDetails extends Driver {
-  events: DriverHistoryEvent[]
+  events?: DriverHistoryEvent[]
 }
+
+/** Permissões exigidas para consultar a trilha de um motorista. */
+export const DRIVER_HISTORY_PERMISSIONS = ['audit:history:read', 'drivers:history:read', 'drivers:read'] as const
 
 /** Projeção mínima de conta `MOTORISTA` ativa e elegível para vínculo operacional. */
 export interface EligibleDriverAccount {

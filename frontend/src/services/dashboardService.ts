@@ -13,8 +13,6 @@ import {
   type DashboardSvoIndicators,
   type DashboardSvoSummary,
   type DashboardVehicleIndicators,
-  type GestorTripAgendaFilters,
-  type GestorTripAgendaItem,
   type ScheduledTripSummary,
   type VehicleIndicatorMeasures,
   type VehicleIndicators,
@@ -104,10 +102,6 @@ function isOptionalNonNegativeInt(value: unknown): value is number | undefined {
 
 function isNullableNumber(value: unknown): value is number | null {
   return value === null || isFiniteNumber(value)
-}
-
-function isNullableText(value: unknown): value is string | null {
-  return value === null || typeof value === 'string'
 }
 
 function isString(value: unknown): value is string {
@@ -336,40 +330,6 @@ function parseIndicators(body: unknown): DashboardIndicators {
   }
 }
 
-function parseAgendaTrip(value: unknown): GestorTripAgendaItem {
-  if (!isRecord(value)
-    || !isString(value.id)
-    || !isString(value.requestId)
-    || !isString(value.status)
-    || !isString(value.scheduledStart)
-    || !isString(value.scheduledEnd)
-    || !isNullableText(value.startedAt)
-    || !isNullableText(value.finishedAt)
-    || !isNullableNumber(value.startKm)
-    || !isNullableNumber(value.endKm)
-    || !isString(value.vehicleLicensePlate)
-    || !isString(value.driverName)
-    || !isString(value.origin)
-    || !isString(value.destination)) {
-    invalid()
-  }
-  return {
-    id: value.id,
-    requestId: value.requestId,
-    status: value.status,
-    scheduledStart: value.scheduledStart,
-    scheduledEnd: value.scheduledEnd,
-    startedAt: value.startedAt,
-    finishedAt: value.finishedAt,
-    startKm: value.startKm,
-    endKm: value.endKm,
-    vehicleLicensePlate: value.vehicleLicensePlate,
-    driverName: value.driverName,
-    origin: value.origin,
-    destination: value.destination,
-  }
-}
-
 function parseScheduledTrip(value: unknown): ScheduledTripSummary {
   if (!isRecord(value)
     || !isString(value.id)
@@ -440,23 +400,8 @@ export function getDashboardIndicators(
   }, signal)
 }
 
-/** Lista viagens agendadas pelo horário planejado (`GET /trips`) para compor a agenda do Gestor. */
-export async function fetchGestorTripAgenda(
-  api: ApiRequest,
-  filters: GestorTripAgendaFilters,
-  signal?: AbortSignal,
-): Promise<GestorTripAgendaItem[]> {
-  const params = new URLSearchParams()
-  if (filters.from) params.set('from', filters.from)
-  if (filters.to) params.set('to', filters.to)
-  if (filters.status) params.set('status', filters.status)
-  const query = params.toString()
-  const response = await send(api, query ? `/trips?${query}` : '/trips', signal)
-  if (!response.ok) throw await failureFrom(response)
-  const body: unknown = await response.json().catch(() => null)
-  if (!Array.isArray(body)) invalid()
-  return body.map(parseAgendaTrip)
-}
+/** A agenda e o início do Gestor compartilham o contrato de viagens. */
+export { listTripAgenda as fetchGestorTripAgenda } from './tripAgendaService.ts'
 
 /** Lista viagens futuras com status `SCHEDULED` para o bloco de agenda futura do Dashboard. */
 export async function listScheduledTrips(

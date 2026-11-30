@@ -28,6 +28,7 @@ export interface ResubmitTarget {
   id: string
   revision: number
   rejectionReason: string | null
+  initialDraft?: RequestFormValues
 }
 
 export const REQUEST_FORM_FIELD_ORDER: readonly RequestFormField[] = [
@@ -58,6 +59,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const POSITIVE_ID_PATTERN = /^[1-9]\d*$/
 const MAX_NOTES_LENGTH = 1000
+const MAX_PASSENGERS = 2_147_483_647
 const MAX_RESUBMIT_REASON_LENGTH = 500
 
 function isValidCalendarDate(value: string): boolean {
@@ -135,7 +137,7 @@ export function validateRequestForm(values: RequestFormValues, now: Date = new D
   const passengers = passengersValid ? Number(passengersText) : Number.NaN
   if (!passengersText) {
     errors.passengers = 'Informe a quantidade de passageiros.'
-  } else if (!passengersValid || !Number.isSafeInteger(passengers) || passengers < 1) {
+  } else if (!passengersValid || !Number.isInteger(passengers) || passengers < 1 || passengers > MAX_PASSENGERS) {
     errors.passengers = 'Informe uma quantidade válida de passageiros (mínimo 1).'
   }
 
@@ -282,7 +284,8 @@ export interface TimelineStep {
   state: 'completed' | 'pending' | 'rejected'
 }
 
-function mapStoredEventToStep(event: RequestEventSummary): TimelineStep {
+/** Projeta um evento autorizado para a linha do tempo. */
+export function mapStoredEventToStep(event: RequestEventSummary): TimelineStep {
   const when = formatDateTime(event.occurredAt)
   switch (event.eventType) {
     case 'CREATED':

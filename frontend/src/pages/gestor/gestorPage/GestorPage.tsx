@@ -97,7 +97,7 @@ function AgendaCard({ trip }: { trip: GestorTripAgendaItem }) {
       </EntityCard.Header>
       <EntityCard.Body>
         <Typography variant="body2">
-          {formatTimeInMaceio(trip.scheduledStart)} – {formatTimeInMaceio(trip.scheduledEnd)} · Solicitação #{trip.requestId}
+          {formatTimeInMaceio(trip.scheduledStart)} – {formatTimeInMaceio(trip.scheduledEnd)} · {trip.requestId === null ? 'Criada pelo gestor' : `Solicitação #${trip.requestId}`}
         </Typography>
         <Typography variant="body2">Veículo: {trip.vehicleLicensePlate}</Typography>
         <Typography variant="body2">Motorista: {trip.driverName}</Typography>

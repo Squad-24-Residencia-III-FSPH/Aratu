@@ -10,12 +10,10 @@ const [
   { AuthProvider },
   { useAuth },
   { createSessionDraftStore, useSessionDraft, useSessionContinuity },
-  { resolveRevalidationPath },
 ] = await Promise.all([
   vite.ssrLoadModule('/src/auth/AuthProvider.tsx'),
   vite.ssrLoadModule('/src/auth/useAuth.ts'),
   vite.ssrLoadModule('/src/auth/sessionDrafts.ts'),
-  vite.ssrLoadModule('/src/auth/revalidation.ts'),
 ])
 
 const KEY = 'aratu.auth.session'
@@ -64,14 +62,33 @@ test('createSessionDraftStore preserva rascunho para mesmo usuário e descarta n
   assert.equal(store.getOwnerUserId(), null)
 })
 
-test('resolveRevalidationPath mapeia /auth/me para todos os 6 perfis sem consultar dados de outro perfil', () => {
-  assert.equal(resolveRevalidationPath('SOLICITANTE'), '/auth/me')
-  assert.equal(resolveRevalidationPath('GESTOR'), '/auth/me')
-  assert.equal(resolveRevalidationPath('ADMINISTRADOR'), '/auth/me')
-  assert.equal(resolveRevalidationPath('MOTORISTA'), '/auth/me')
-  assert.equal(resolveRevalidationPath('ATENDENTE_SVO'), '/auth/me')
-  assert.equal(resolveRevalidationPath('EQUIPE_SVO'), '/auth/me')
-  assert.equal(resolveRevalidationPath('DESCONHECIDO'), null)
+test('revalida perfil personalizado e persiste as concessões vigentes e a revisão', async () => {
+  const session = {
+    ...sessionWithId('PERFIL_FICTICIO', 606),
+    permissions: ['dashboard:read'],
+    profile: { id: '86', code: 'PERFIL_FICTICIO', displayName: 'Perfil fictício', revision: 1 },
+  }
+  window.localStorage.setItem(KEY, JSON.stringify(session))
+  globalThis.fetch = async (url) => {
+    assert.ok(String(url).endsWith('/auth/me'))
+    return Response.json({
+      id: '606', nome: session.nome, perfil: session.perfil,
+      permissions: ['trips:read:all'],
+      profile: { ...session.profile, revision: 2 },
+    })
+  }
+  let auth
+  function Probe() {
+    auth = useAuth()
+    return null
+  }
+
+  render(createElement(AuthProvider, null, createElement(Probe)))
+  await act(async () => { await auth.revalidateSession() })
+
+  assert.deepEqual(auth.session.permissions, ['trips:read:all'])
+  assert.equal(auth.session.profile.revision, 2)
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(KEY)).profile, auth.session.profile)
 })
 
 test('política SVO descarta rascunhos sensíveis na expiração enquanto preserva rascunhos não sensíveis para o mesmo usuário', async () => {
@@ -213,7 +230,7 @@ test('retomada offline ou com 403 preserva sessão ativa e aplica throttle entre
   globalThis.fetch = async (url) => {
     calls++
     assert.ok(String(url).endsWith('/auth/me'))
-    return Response.json({ id: '404', perfil: 'MOTORISTA' })
+    return Response.json({ id: '404', nome: svo.nome, perfil: 'MOTORISTA' })
   }
 
   Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })

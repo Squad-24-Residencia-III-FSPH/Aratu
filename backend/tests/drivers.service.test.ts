@@ -286,9 +286,11 @@ test('listEligibleAccounts valida driverId e retorna projeção mínima', async 
 test('getDriverDetails e listDriverEvents retornam histórico sanitizado sem snapshots', async () => {
   const context = setup(null)
   const created = await context.service.createDriver(newDriver, actor.id)
-  const details = await context.service.getDriverDetails(created.id)
+  assert.equal((await context.service.getDriverDetails(created.id)).events, undefined)
+  const details = await context.service.getDriverDetails(created.id, true)
   const events = await context.service.listDriverEvents(created.id)
   assert.equal(details.id, created.id)
+  assert.ok(details.events)
   assert.equal(details.events.length, 1)
   assert.deepEqual(events, details.events)
   assert.equal(events[0]?.eventType, 'CREATED')

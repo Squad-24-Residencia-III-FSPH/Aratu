@@ -178,20 +178,22 @@ export class SvoOrdersService {
   ) {}
 
   /**
-   * Lista equipes ativas e viaturas SVO elegíveis com vagas livres para o diálogo de despacho.
+   * Lista equipes em plantão elegível e viaturas SVO disponíveis com vagas livres para o diálogo de despacho.
    *
    * Reaproveita os mesmos critérios de elegibilidade aplicados em `createOrder`, sem conceder
    * acesso administrativo ao módulo de manutenção para o perfil da Central SVO.
    *
    * @param userId - Identificador do operador autenticado.
-   * @returns Equipes ativas e viaturas elegíveis com cálculo de `availableSlots`.
+   * @returns Equipes em plantão elegível e viaturas disponíveis com cálculo de `availableSlots`.
    * @throws {SvoOrderServiceError} Se a conta estiver inativa ou sem perfil de escrita SVO.
    */
   async listDispatchCandidates(userId: string, permissions?: readonly string[]): Promise<SvoDispatchCandidatesResult> {
     return this.occurrences.withTransaction(async (client) => {
       await this.authorizeActor(userId, permissions, ['svo:orders:manage'], client)
-      const teams = await this.orders.listActiveTeams(client)
-      const vehicleRows = await this.orders.listEligibleVehiclesForDispatch(client)
+      const time = await this.occurrences.currentTime(client)
+      const eligibleTeams = await this.orders.rankDispatchTeams(time, client)
+      const teams = eligibleTeams.map(({ id, name }) => ({ id, name }))
+      const vehicleRows = await this.orders.listEligibleVehiclesForDispatch(time, client)
       const vehicles = vehicleRows
         .map((vehicle) => ({
           ...vehicle,

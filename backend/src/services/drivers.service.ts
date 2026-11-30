@@ -198,9 +198,10 @@ export class DriversService {
    *
    * @throws {DriverServiceError} 400 para id malformado e 404 quando não existe.
    */
-  async getDriverDetails(id: string): Promise<DriverDetails> {
+  async getDriverDetails(id: string, canReadHistory = false): Promise<DriverDetails> {
     const driver = await this.getDriver(id)
-    const events = await this.repository.listHistoryEvents(id)
+    if (!canReadHistory) return driver
+    const events = await this.repository.listHistoryEvents(id, normalizeEntityHistoryFilters({}).pageSize)
     return { ...driver, events }
   }
 
@@ -211,7 +212,7 @@ export class DriversService {
    */
   async listDriverEvents(id: string): Promise<DriverHistoryEvent[]> {
     await this.getDriver(id)
-    return this.repository.listHistoryEvents(id)
+    return this.repository.listHistoryEvents(id, normalizeEntityHistoryFilters({}).pageSize)
   }
 
   /**

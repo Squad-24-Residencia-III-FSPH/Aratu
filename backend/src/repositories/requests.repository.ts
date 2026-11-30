@@ -17,11 +17,14 @@ import type {
 } from '../types/request.types'
 
 /** Filtros internos acrescidos do escopo de solicitante aplicado pelo service. */
+type RequestHistoryPreview = { pageSize: number; requesterId?: string }
+
 type RequestListQuery = RequestListFilters & { requesterId?: string }
 
 /** Linha da consulta de detalhe antes da montagem do objeto `trip`. */
 interface RequestDetailRow extends RequestSummary {
   requesterSector: string | null
+  events: RequestEventSummary[] | null
   decidedBy: string | null
   decidedByName: string | null
   decidedAt: string | null
@@ -54,7 +57,7 @@ export interface RequestsRepositoryContract {
   ): Promise<TripRequest | null>
   createEvent(input: CreateRequestEventInput, client: PoolClient): Promise<void>
   list(filters: RequestListQuery): Promise<PaginatedRequests>
-  findById(id: string, requesterId?: string): Promise<RequestDetail | null>
+  findById(id: string, requesterId?: string, history?: RequestHistoryPreview): Promise<RequestDetail | null>
   listHistory(id: string, page: number, pageSize: number): Promise<PaginatedRequestHistory>
 }
 
@@ -122,6 +125,9 @@ SELECT r.id::text AS id,
        r.decision_reason AS "decisionReason",
        r.created_at AS "createdAt",
        r.updated_at AS "updatedAt",
+       CASE WHEN $3::integer > 0 AND ($4::bigint IS NULL OR r.requester_id = $4)
+         THEN COALESCE(history.events, '[]'::jsonb)
+       END AS events,
        t.id::text AS "tripId",
        t.status AS "tripStatus",
        t.scheduled_start AS "scheduledStart",
@@ -139,6 +145,20 @@ SELECT r.id::text AS id,
   LEFT JOIN trip.trips t ON t.request_id = r.id
   LEFT JOIN fleet.vehicles v ON v.id = t.vehicle_id
   LEFT JOIN fleet.drivers d ON d.id = t.driver_id
+  LEFT JOIN LATERAL (
+    SELECT jsonb_agg(jsonb_build_object(
+      'id', recent.id::text, 'eventType', recent.event_type, 'occurredAt', recent.occurred_at,
+      'reportedBy', recent.reported_by, 'reason', recent.reason
+    ) ORDER BY recent.occurred_at, recent.id) AS events
+      FROM (
+        SELECT e.id, e.event_type, e.occurred_at, e.reported_by, e.reason
+          FROM trip.request_events e
+         WHERE e.request_id = r.id AND $3::integer > 0
+           AND ($4::bigint IS NULL OR r.requester_id = $4)
+         ORDER BY e.occurred_at DESC, e.id DESC
+         LIMIT $3
+      ) recent
+  ) history ON true
  WHERE r.id = $1
    AND ($2::bigint IS NULL OR r.requester_id = $2::bigint)
  LIMIT 1`
@@ -204,9 +224,10 @@ export class RequestsRepository implements RequestsRepositoryContract {
   async findActorSnapshot(id: string, client: PoolClient): Promise<RequestActorSnapshot | null> {
     const result = await client.query<RequestActorSnapshot>(
       `SELECT u.id::text AS id, u.name, u.email, r.name AS role,
-              NULLIF(btrim(u.sector), '') AS sector
+              s.name AS sector, u.sector_id::text AS "sectorId"
          FROM auth.users u
          JOIN auth.roles r ON r.id = u.role_id
+         LEFT JOIN auth.sectors s ON s.id = u.sector_id
         WHERE u.id = $1 AND u.active = true
         FOR SHARE OF u`,
       [id],
@@ -236,13 +257,6 @@ export class RequestsRepository implements RequestsRepositoryContract {
     service: RequestServiceSnapshot | null,
     client: PoolClient,
   ): Promise<TripRequest> {
-    const actorSnapshot: RequestActorSnapshot = {
-      id: actor.id,
-      name: actor.name,
-      email: actor.email,
-      role: actor.role,
-      sector: actor.sector ?? null,
-    }
     const result = await client.query<TripRequest>(
       `INSERT INTO trip.requests (
          requester_id, service_id, requested_date, requested_time, origin, destination, purpose,
@@ -258,7 +272,7 @@ export class RequestsRepository implements RequestsRepositoryContract {
       [actor.id, input.serviceId, input.requestedDate, input.requestedTime,
         input.origin, input.destination, input.purpose, input.passengers,
         input.specialRequirements, input.notes, INITIAL_REQUEST_STATUS,
-        JSON.stringify(actorSnapshot), service ? JSON.stringify(service) : null],
+        JSON.stringify(actor), service ? JSON.stringify(service) : null],
     )
     const request = result.rows[0]
     if (!request) throw new Error('A solicitação não foi retornada após a gravação.')
@@ -292,13 +306,6 @@ export class RequestsRepository implements RequestsRepositoryContract {
     actor: RequestActorSnapshot,
     client: PoolClient,
   ): Promise<TripRequest | null> {
-    const actorSnapshot: RequestActorSnapshot = {
-      id: actor.id,
-      name: actor.name,
-      email: actor.email,
-      role: actor.role,
-      sector: actor.sector ?? null,
-    }
     const result = await client.query<TripRequest>(
       `UPDATE trip.requests
           SET requested_date = $1,
@@ -313,7 +320,9 @@ export class RequestsRepository implements RequestsRepositoryContract {
               decided_by = NULL,
               decided_at = NULL,
               decision_reason = NULL,
-              requester_snapshot = $9::jsonb,
+              requester_snapshot = $9::jsonb || jsonb_build_object(
+                'sector', requester_snapshot -> 'sector', 'sectorId', requester_snapshot -> 'sectorId'
+              ),
               revision = revision + 1,
               updated_at = clock_timestamp()
         WHERE id = $10 AND requester_id = $11 AND status = 'RETURNED' AND revision = $12
@@ -325,7 +334,7 @@ export class RequestsRepository implements RequestsRepositoryContract {
                   NULLIF(btrim(requester_snapshot ->> 'sector'), '') AS "requesterSector",
                   requester_snapshot AS "requesterSnapshot", service_snapshot AS "serviceSnapshot"`,
       [input.requestedDate, input.requestedTime, input.origin, input.destination, input.purpose,
-        input.passengers, input.specialRequirements, input.notes, JSON.stringify(actorSnapshot),
+        input.passengers, input.specialRequirements, input.notes, JSON.stringify(actor),
         id, actor.id, expectedRevision],
     )
     return result.rows[0] ?? null
@@ -418,22 +427,12 @@ export class RequestsRepository implements RequestsRepositoryContract {
    * Dados de veículo e motorista usam os snapshots da viagem, com fallback
    * aos cadastros atuais quando o snapshot histórico não contém o campo.
    */
-  async findById(id: string, requesterId?: string): Promise<RequestDetail | null> {
-    const result = await this.pool.query<RequestDetailRow>(DETAIL_SQL, [id, requesterId ?? null])
+  async findById(id: string, requesterId?: string, history?: RequestHistoryPreview): Promise<RequestDetail | null> {
+    const result = await this.pool.query<RequestDetailRow>(DETAIL_SQL, [
+      id, requesterId ?? null, history?.pageSize ?? 0, history?.requesterId ?? null,
+    ])
     const row = result.rows[0]
     if (!row) return null
-
-    const eventsResult = await this.pool.query<RequestEventSummary>(
-      `SELECT id::text AS id,
-              event_type AS "eventType",
-              occurred_at AS "occurredAt",
-              reported_by AS "reportedBy",
-              reason
-         FROM trip.request_events
-        WHERE request_id = $1
-        ORDER BY occurred_at ASC, id ASC`,
-      [row.id],
-    )
 
     return {
       id: row.id,
@@ -458,7 +457,7 @@ export class RequestsRepository implements RequestsRepositoryContract {
       decisionReason: row.decisionReason,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-      events: eventsResult.rows,
+      ...(row.events === null ? {} : { events: row.events }),
       trip: toRequestTrip(row),
     }
   }

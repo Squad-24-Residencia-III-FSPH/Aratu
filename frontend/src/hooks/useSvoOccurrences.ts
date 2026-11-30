@@ -771,7 +771,7 @@ export function useSvoOccurrences(
           vehicles: candidates.vehicles,
           teamId: stillValidTeam ? current.teamId : '',
           vehicleId: stillValidVehicle ? current.vehicleId : '',
-          blocked: Boolean(existingOrder),
+          blocked: Boolean(existingOrder) || current.blocked,
           error: existingOrder
             ? `Esta solicitação já possui a ordem #${existingOrder.id} (${SVO_DISPATCH_ORDER_STATUS_LABELS[existingOrder.status] ?? existingOrder.status}).`
             : current.error,
@@ -863,6 +863,7 @@ export function useSvoOccurrences(
         occurrenceId: targetOccurrenceId,
         teamId: selectedTeamId,
         vehicleId: dispatchDraft.vehicleId,
+        expectedRevision: dispatchDraft.occurrence.revision,
       })
       if (epoch !== lifecycle.current) return null
       setOrders((current) => [
@@ -896,7 +897,25 @@ export function useSvoOccurrences(
         uncertain,
       })
       if (kind === 'conflict') {
-        await loadDispatchCandidates(targetOccurrenceId)
+        const latest = await getSvoOccurrence(api, targetOccurrenceId).catch(() => null)
+        if (epoch !== lifecycle.current) return null
+        if (latest && isAwaitingSvoDispatch(latest)) {
+          setDispatchDraft((current) => current && { ...current, occurrence: latest })
+          await loadDispatchCandidates(targetOccurrenceId)
+        } else if (latest?.executionOrderId) {
+          setDispatchDraft((current) => current && {
+            ...current,
+            blocked: true,
+            error: `Esta solicitação já possui a ordem #${latest.executionOrderId}.`,
+          })
+          await loadDispatchCandidates(targetOccurrenceId)
+        } else {
+          setDispatchDraft((current) => current && {
+            ...current,
+            blocked: true,
+            error: 'Feche o diálogo e consulte o estado atual da solicitação antes de tentar novamente.',
+          })
+        }
         await reload()
       }
       return null

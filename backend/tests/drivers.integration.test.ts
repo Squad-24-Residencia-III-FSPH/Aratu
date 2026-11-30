@@ -676,6 +676,7 @@ test('IT-DRV-16: GET /drivers/:id e /drivers/:id/events expõem histórico sanit
   const detailRes = await api(`/drivers/${driver.id}`, { token: gestor.token })
   assert.equal(detailRes.status, 200)
   const detail = (await detailRes.json()) as DriverDetails
+  assert.ok(detail.events)
   assert.equal(detail.events.length, 2)
   assert.deepEqual(detail.events.map((e) => e.eventType), ['STATUS_CHANGED', 'CREATED'])
 

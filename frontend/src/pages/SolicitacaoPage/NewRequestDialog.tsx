@@ -14,6 +14,8 @@ import {
 } from '@mui/material'
 import SendIcon from '@mui/icons-material/Send'
 import type { ApiRequest } from '../../api/client'
+import { hasFormChanges, useUnsavedChangesGuard } from '../../auth/useUnsavedChangesGuard'
+import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { useSessionDraft } from '../../auth/sessionDrafts'
 import { accessibleControls } from '../../components/ui/accessibleControls'
 import { FormField } from '../../components/ui/FormField'
@@ -25,6 +27,7 @@ import {
 } from '../../services/requestsService'
 import type { CreatedRequestResult, ResubmitRequestResult } from '../../services/requestsService'
 import {
+  EMPTY_REQUEST_FORM,
   mapServerErrorToField,
   validateRequestForm,
   validateResubmitForm,
@@ -44,6 +47,7 @@ interface NewRequestDialogProps {
   resubmitTarget?: ResubmitTarget | null
   onChangeDraft: (updater: (current: RequestFormValues) => RequestFormValues) => void
   onClose: () => void
+  onDiscardDraft: () => void
   onExited?: () => void
   onCreated: (created: CreatedRequestResult) => void
   onResubmitted?: (result: ResubmitRequestResult) => void
@@ -107,6 +111,7 @@ export default function NewRequestDialog({
   resubmitTarget = null,
   onChangeDraft,
   onClose,
+  onDiscardDraft,
   onExited,
   onCreated,
   onResubmitted,
@@ -127,6 +132,12 @@ export default function NewRequestDialog({
   const [checkingList, setCheckingList] = useState(false)
   const [listCheckMessage, setListCheckMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const discard = useUnsavedChangesGuard({
+    isDirty: open && !submitting
+      && (hasFormChanges(draft, resubmitTarget?.initialDraft ?? EMPTY_REQUEST_FORM) || Boolean(resubmitReason.trim())),
+    onDiscard: onDiscardDraft,
+  })
+  const requestClose = () => discard.requestDiscard(onClose)
 
   const submittingRef = useRef(false)
   const submitSequence = useRef(0)
@@ -350,9 +361,10 @@ export default function NewRequestDialog({
 
 
   return (
+    <>
     <Dialog
       open={open}
-      onClose={submitting ? undefined : onClose}
+      onClose={submitting ? undefined : requestClose}
       maxWidth="md"
       fullWidth
       fullScreen={mobileViewport}
@@ -556,7 +568,7 @@ export default function NewRequestDialog({
           <DialogActions sx={{ px: 0, pt: 1, pb: 'max(0px, env(safe-area-inset-bottom))', gap: 1, flexWrap: 'wrap' }}>
             <Button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={submitting}
               variant="outlined"
               color="inherit"
@@ -580,5 +592,7 @@ export default function NewRequestDialog({
         </Box>
       </DialogContent>
     </Dialog>
+    <ConfirmDialog {...discard.dialogProps} autoFocusCancel />
+    </>
   )
 }

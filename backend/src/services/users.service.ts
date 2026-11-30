@@ -9,6 +9,7 @@ import type {
   CreateUserRequest,
   UpdateUserRequest,
   UserListFilters,
+  SectorOption,
 } from '../types/user.types'
 import { hashPassword } from './password.service'
 
@@ -16,6 +17,9 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_PASSWORD_BYTES = 72
 const DEFAULT_PAGE_SIZE = 20
 const MAX_PAGE_SIZE = 100
+const SECTOR_CODE_PATTERN = /^[A-Z0-9][A-Z0-9._-]{0,39}$/
+const MAX_SECTOR_NAME_LENGTH = 120
+const MAX_BIGINT_ID = 9_223_372_036_854_775_807n
 
 function isDatabaseError(error: unknown, code: string): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === code
@@ -75,6 +79,7 @@ function auditState(user: User): Record<string, unknown> {
     email: user.email,
     roleId: user.roleId,
     role: user.role,
+    ...(user.sectorId !== undefined ? { sectorId: user.sectorId } : {}),
     active: user.active,
     revision: user.revision,
   }
@@ -148,6 +153,54 @@ export class UsersService {
     return user
   }
 
+  /** Lista setores que podem ser vinculados por quem administra usuários. */
+  async listSectors(): Promise<SectorOption[]> {
+    return this.users.listSectors()
+  }
+
+  /** Cadastra uma opção institucional e registra autoria sem expor credenciais. */
+  async createSector(input: { code?: unknown; name?: unknown }, actorId: string): Promise<SectorOption> {
+    const code = requireText(input.code, 'Informe o código do setor.').toUpperCase()
+    const name = requireText(input.name, 'Informe o nome do setor.')
+    if (!SECTOR_CODE_PATTERN.test(code)) {
+      throw new UserServiceError(400, 'Use até 40 letras, números, pontos, hífens ou sublinhados no código, começando por letra ou número.')
+    }
+    if (name.length > MAX_SECTOR_NAME_LENGTH) {
+      throw new UserServiceError(400, `Informe um nome de setor com até ${MAX_SECTOR_NAME_LENGTH} caracteres.`)
+    }
+
+    try {
+      return await this.users.withTransaction(async (client) => {
+        const actor = await this.requireActor(actorId, client)
+        const sector = await this.users.createSector({ code, name }, client)
+        await this.auditService.recordAudit({
+          userId: actor.id,
+          table: 'auth.sectors',
+          recordId: sector.id,
+          operation: USER_AUDIT_OPERATIONS.create,
+          before: null,
+          after: { ...sector },
+          actorSnapshot: auditActor(actor),
+          reason: 'Cadastro administrativo de setor',
+        }, client)
+        return sector
+      })
+    } catch (error) {
+      if (isDatabaseError(error, '23505')) throw new UserServiceError(409, 'Já existe um setor com este código.')
+      throw error
+    }
+  }
+
+  private async checkSector(sectorId: unknown, client: PoolClient): Promise<void> {
+    if (sectorId === undefined || sectorId === null) return
+    if (typeof sectorId !== 'string' || !/^[1-9]\d{0,18}$/.test(sectorId) || BigInt(sectorId) > MAX_BIGINT_ID) {
+      throw new UserServiceError(400, 'Selecione um setor válido.')
+    }
+    if (!await this.users.findActiveSectorForShare(sectorId, client)) {
+      throw new UserServiceError(422, 'O setor selecionado não está disponível. Atualize a lista de setores.')
+    }
+  }
+
   /**
    * Cadastra uma conta de usuário com senha inicial protegida por bcrypt.
    *
@@ -172,8 +225,9 @@ export class UsersService {
         const currentRole = await this.roles.findById(role.id, client)
         if (!currentRole?.active) throw new UserServiceError(409, 'O perfil selecionado foi arquivado. Atualize a lista de perfis.')
         const actor = await this.requireActor(actorId, client)
+        await this.checkSector(input.sectorId, client)
         const created = await this.users.create(
-          { name, email, passwordHash, roleId: role.id, active },
+          { name, email, passwordHash, roleId: role.id, active, ...(input.sectorId !== undefined ? { sectorId: input.sectorId } : {}) },
           client,
         )
         await this.auditService.recordAudit({
@@ -221,11 +275,13 @@ export class UsersService {
         if (!currentRole?.active) throw new UserServiceError(409, 'O perfil selecionado foi arquivado. Atualize a lista de perfis.')
 
         const actor = await this.requireActor(actorId, client)
+        if (input.sectorId !== before.sectorId) await this.checkSector(input.sectorId, client)
         const result = await this.users.save(userId, {
           expectedRevision: revision,
           name,
           email,
           roleId: role.id,
+          ...(input.sectorId !== undefined ? { sectorId: input.sectorId } : {}),
         }, client)
 
         if (result.kind === 'not-found') {

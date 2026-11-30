@@ -71,6 +71,9 @@ function createHarness(): Harness {
   }
 
   const repository: UsersRepositoryContract = {
+    async listSectors() { return [] },
+    async findActiveSectorForShare() { return null },
+    async createSector(input) { return { id: '1', ...input } },
     async withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
       return work({} as PoolClient)
     },

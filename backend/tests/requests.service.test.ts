@@ -222,6 +222,10 @@ test('cria solicitação PENDING sem classificar serviço e registra autoria no 
 })
 
 test('valida passageiros e registra campos adicionais da solicitação', async () => {
+  const invalid = setup()
+  for (const passengers of [2_147_483_648, '2147483648']) {
+    await assert.rejects(invalid.service.createRequest({ ...futureRequest, passengers }, '3'), isServiceError(400))
+  }
   const context = setup()
   await assert.rejects(context.service.createRequest({ ...futureRequest, passengers: 0 }, actor.id), isServiceError(400))
   await assert.rejects(context.service.createRequest({ ...futureRequest, passengers: 1.5 }, actor.id), isServiceError(400))

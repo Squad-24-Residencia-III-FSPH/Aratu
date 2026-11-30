@@ -26,9 +26,9 @@ afterEach(() => {
 })
 after(closeAuthDom)
 
-function renderApp(profile, hashPath) {
+function renderApp(profile, hashPath, grants) {
   if (profile) {
-    const permissions = {
+    const permissions = grants ?? {
       MOTORISTA: ['trips:read:assigned', 'trips:execute:assigned'],
       SOLICITANTE: ['requests:read:own', 'requests:create'],
       ADMINISTRADOR: ['users:read', 'audit:read', 'trips:read:all', 'dashboard:read', 'svo:orders:read:all'],
@@ -183,4 +183,127 @@ test('App integra as 4 novas telas (L10, L11, L16, L20), alias /audit-logs e man
   renderApp('ADMINISTRADOR', '/svo/acompanhamento')
   await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   await waitFor(() => assert.equal(document.title, 'Acompanhamento de ordens — Aratu'))
+})
+
+test('rota publicada da agenda usa o período salvo e exibe viagens diretas', async () => {
+  const trips = []
+  globalThis.fetch = async (input) => {
+    const url = String(input)
+    if (url.includes('/trips?')) {
+      trips.push(url)
+      return Response.json([{
+        id: '42', requestId: null, status: 'SCHEDULED',
+        scheduledStart: '2026-11-24T14:00:00Z', scheduledEnd: '2026-11-24T15:00:00Z',
+        startedAt: null, finishedAt: null, vehicleLicensePlate: 'FIC0A42',
+        driverName: 'Motorista Fictício', origin: 'Origem fictícia', destination: 'Destino fictício',
+      }])
+    }
+    return Response.json({})
+  }
+  renderApp('GESTOR', '/viagens/agenda?from=2026-11-24&to=2026-11-25')
+  assert.ok(await screen.findByText('Criada pelo gestor'))
+  assert.match(trips[0], /from=2026-11-24&to=2026-11-25/)
+  fireEvent.change(screen.getByLabelText('Até'), { target: { value: '2026-11-28' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+  await waitFor(() => assert.match(window.location.hash, /to=2026-11-28/))
+  await waitFor(() => assert.match(trips.at(-1), /from=2026-11-24&to=2026-11-28/))
+})
+
+test('auditoria roteada separa operações de histórico e protege o detalhe SVO', async () => {
+  const auditCalls = []
+  globalThis.fetch = async (input) => {
+    const url = String(input)
+    if (!url.includes('/audit-logs')) return Response.json({})
+    auditCalls.push(url)
+    if (url.includes('/history')) return Response.json({
+      entityType: 'driver', recordId: '9', items: [], total: 0, page: 1, pageSize: 20, totalPages: 0,
+    })
+    return Response.json({
+      logs: [{
+        id: '42', registeredAt: '2026-11-24T12:00:00Z', operation: 'UPDATE', table: 'svo.occurrences',
+        userId: '1', actorName: 'Ator fictício', recordId: '7', reason: null,
+        before: null, after: null, actorSnapshot: null, sensitiveDataHidden: true,
+      }], total: 1, page: 1, pageSize: 20, totalPages: 1,
+    })
+  }
+
+  renderApp('ADMINISTRADOR', '/auditoria', ['audit:read'])
+  const trigger = await screen.findByRole('button', { name: 'Ver detalhes do registro 42' })
+  assert.equal(screen.queryByRole('tab', { name: 'Histórico do registro' }), null)
+  trigger.focus()
+  fireEvent.click(trigger)
+  const detail = await screen.findByRole('dialog', { name: 'Detalhes do registro 42' })
+  assert.ok(within(detail).getByText(/Dados sensíveis do SVO ocultados/))
+  fireEvent.click(within(detail).getByRole('button', { name: 'Fechar' }))
+  await waitFor(() => assert.equal(document.activeElement, trigger))
+  assert.equal(auditCalls.length, 1)
+
+  cleanup()
+  auditCalls.length = 0
+  renderApp('ADMINISTRADOR', '/auditoria?tab=record&entityType=driver&recordId=9', ['audit:history:read'])
+  await waitFor(() => assert.match(auditCalls[0], /\/records\/driver\/9\/history/))
+  assert.equal(screen.queryByRole('tab', { name: 'Operações' }), null)
+  assert.equal(auditCalls.length, 1)
+})
+
+test('Central SVO roteada oferece seleção manual só ao perfil autorizado na fila', async () => {
+  const occurrence = {
+    id: '8', requesterType: 'FAMILY', location: 'Local SVO fictício', status: 'CONFIRMED', revision: 2,
+    receivedAt: '2026-11-24T11:00:00Z', createdAt: '2026-11-24T11:00:00Z',
+    dispatchRequestedAt: '2026-11-24T11:30:00Z', dispatchWaitReason: 'NO_TEAM', executionOrderId: null,
+  }
+  const calls = []
+  globalThis.fetch = async (input, init) => {
+    const url = String(input)
+    calls.push(url)
+    if (url.endsWith('/svo/orders') && init?.method === 'POST') {
+      assert.deepEqual(JSON.parse(init.body), { occurrenceId: '8', teamId: '2', vehicleId: '3', expectedRevision: 2 })
+      occurrence.executionOrderId = '77'
+      return Response.json({ id: '77', status: 'OPEN' }, { status: 201 })
+    }
+    if (url.includes('/svo/occurrences')) return Response.json([occurrence])
+    if (url.endsWith('/svo/dispatch-candidates')) return Response.json({
+      teams: [{ id: '2', name: 'Equipe fictícia em plantão' }],
+      vehicles: [{ id: '3', plate: 'FIC0A42', brand: null, model: null, bodyLimit: 1, occupyingOrders: 0, availableSlots: 1 }],
+    })
+    return Response.json([])
+  }
+  renderApp('ATENDENTE_SVO', '/svo/solicitacoes')
+  assert.ok(await screen.findByRole('button', { name: 'Ver detalhes da solicitação 8' }))
+  assert.equal(screen.queryByRole('button', { name: /Selecionar recursos/ }), null)
+  assert.ok(!calls.some((url) => url.endsWith('/svo/dispatch-candidates')))
+
+  cleanup()
+  renderApp('GESTOR', '/svo/solicitacoes', ['svo:occurrences:read', 'svo:orders:read:all', 'svo:orders:manage'])
+  const buttons = await screen.findAllByRole('button', { name: 'Selecionar recursos para solicitação #8' })
+  fireEvent.click(buttons[0])
+  const dialog = await screen.findByRole('dialog', { name: /Gerar ordem SVO/ })
+  const { default: userEvent } = await import('@testing-library/user-event')
+  const user = userEvent.setup()
+  await user.click(await within(dialog).findByRole('combobox', { name: /Equipe SVO ativa/ }))
+  await user.click(await screen.findByRole('option', { name: 'Equipe fictícia em plantão' }))
+  await user.click(within(dialog).getByRole('combobox', { name: /Viatura SVO disponível/ }))
+  await user.click(await screen.findByRole('option', { name: /FIC0A42/ }))
+  await user.click(within(dialog).getByRole('button', { name: 'Gerar ordem' }))
+  assert.ok(await screen.findByText(/Ordem SVO #77 gerada.*solicitação #8/))
+  assert.ok(calls.some((url) => url.endsWith('/svo/dispatch-candidates')))
+})
+
+test('fechar solicitação com alterações permite continuar ou confirmar o descarte', async () => {
+  globalThis.fetch = async () => Response.json({ requests: [], total: 0, page: 1, pageSize: 20, totalPages: 0 })
+  renderApp('SOLICITANTE', '/solicitacoes/minhas?nova=1')
+
+  const form = await screen.findByRole('dialog', { name: 'Nova Solicitação de Viagem' })
+  const field = within(form).getByRole('textbox', { name: /origem/i })
+  fireEvent.change(field, { target: { value: 'Origem fictícia' } })
+  fireEvent.click(within(form).getByRole('button', { name: 'Cancelar' }))
+  const first = await screen.findByRole('dialog', { name: 'Descartar alterações não salvas?' })
+  fireEvent.click(within(first).getByRole('button', { name: 'Continuar editando' }))
+  await waitFor(() => assert.ok(!screen.queryByRole('dialog', { name: 'Descartar alterações não salvas?' })))
+  assert.equal(field.value, 'Origem fictícia')
+
+  fireEvent.click(within(form).getByRole('button', { name: 'Cancelar' }))
+  const second = await screen.findByRole('dialog', { name: 'Descartar alterações não salvas?' })
+  fireEvent.click(within(second).getByRole('button', { name: 'Descartar alterações' }))
+  await waitFor(() => assert.ok(!screen.queryByRole('dialog', { name: 'Nova Solicitação de Viagem' })))
 })

@@ -165,6 +165,8 @@ export interface User {
   role: UserRole
   /** Rótulo do perfil exibido na interface administrativa. */
   roleDisplayName?: string
+  /** Identificador do setor institucional, se atribuído. */
+  sectorId?: string | null
   /** Conta ativa ou desativada. */
   active: boolean
   /** Controle de concorrência otimista. */
@@ -193,6 +195,7 @@ export interface CreateUserInput {
   passwordHash: string
   /** Identificador do perfil RBAC a ser atribuído. */
   roleId: string
+  sectorId?: string | null
   /** Estado inicial da conta (padrão: true). */
   active?: boolean
 }
@@ -209,6 +212,7 @@ export interface UpdateUserInput {
   email?: string
   /** Novo perfil RBAC (opcional). */
   roleId?: string
+  sectorId?: string | null
   /** Ativar ou desativar a conta (opcional). */
   active?: boolean
   /** Novo hash de senha (opcional). */

@@ -50,14 +50,14 @@ const DEFAULT_CANCEL_LABEL = 'Continuar editando'
 
 /**
  * Verifica de forma pura se há alterações em aberto comparando um estado inicial e atual,
- * ignorando espaços excedentes em campos textuais opcionais.
+ * incluindo alterações em campos opcionais.
  *
  * @param current - Valores atuais do formulário.
  * @param initial - Valores de referência iniciais.
  * @returns `true` quando qualquer campo monitorado diferir do estado inicial.
  */
-export function hasFormChanges<T extends Record<string, unknown>>(current: T, initial: T): boolean {
-  const keys = new Set([...Object.keys(initial), ...Object.keys(current)])
+export function hasFormChanges<T extends object>(current: T, initial: T): boolean {
+  const keys = new Set([...Object.keys(initial), ...Object.keys(current)] as (keyof T)[])
   for (const key of keys) {
     if (!Object.is(current[key], initial[key])) return true
   }

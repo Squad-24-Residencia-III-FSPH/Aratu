@@ -72,8 +72,7 @@ function harness() {
     async countOccupyingOrders(_id, transaction) { step('capacity', transaction); return 0 },
     async create(order, transaction) { step('create', transaction); return { ...order, id: '4' } },
     async createOpenedEvent(event, transaction) { step('event', transaction); events.push(event) },
-    async listActiveTeams(transaction) { step('listActiveTeams', transaction); return [{ id: team.id, name: team.name }] },
-    async listEligibleVehiclesForDispatch(transaction) {
+    async listEligibleVehiclesForDispatch(_time, transaction) {
       step('listEligibleVehiclesForDispatch', transaction)
       return [{ id: vehicle.id, plate: vehicle.licensePlate, brand: vehicle.brand, model: vehicle.model, bodyLimit: vehicle.bodyLimit, occupyingOrders: 0 }]
     },
@@ -444,7 +443,7 @@ test('DISP unit: candidatos exigem perfil de despacho SVO e conta ativa antes da
     const result = await h.service.listDispatchCandidates('1')
     assert.deepEqual(result.teams, [{ id: '2', name: 'Equipe Fictícia' }])
     assert.equal(result.vehicles.length, 1)
-    assert.deepEqual(h.calls, ['begin', 'actor', 'listActiveTeams', 'listEligibleVehiclesForDispatch', 'commit'])
+    assert.deepEqual(h.calls, ['begin', 'actor', 'clock', 'rankTeams', 'listEligibleVehiclesForDispatch', 'commit'])
   }
 
   for (const role of ['ATENDENTE_SVO', 'SOLICITANTE', 'MOTORISTA', 'EQUIPE_SVO'] as const) {
@@ -466,9 +465,9 @@ test('DISP unit: candidatos exigem perfil de despacho SVO e conta ativa antes da
 test('DISP unit: calcula availableSlots e exclui viaturas sem vaga disponível', async () => {
   const h = harness()
   h.actor.role = 'GESTOR'
-  h.orders.listActiveTeams = async () => [
-    { id: '1', name: 'Equipe Alfa Fictícia' },
-    { id: '2', name: 'Equipe Beta Fictícia' },
+  h.orders.rankDispatchTeams = async () => [
+    { ...h.candidate, id: '1', name: 'Equipe Alfa Fictícia' },
+    { ...h.candidate, id: '2', name: 'Equipe Beta Fictícia' },
   ]
   h.orders.listEligibleVehiclesForDispatch = async () => [
     { id: '10', plate: 'FIC0A01', brand: 'Marca Fictícia', model: 'Modelo A', bodyLimit: 2, occupyingOrders: 1 },
@@ -488,6 +487,7 @@ test('DISP unit: calcula availableSlots e exclui viaturas sem vaga disponível',
 
 test('DISP repo: queries de equipes ativas e viaturas sem manutenção impeditiva usam filtros e parâmetros corretos', async () => {
   const repository = new SvoOrdersRepository()
+  const { time } = harness()
   const queries: Array<{ sql: string; params: unknown[] | undefined }> = []
   const fakeClient = {
     async query(sql: string, params?: unknown[]) {
@@ -496,20 +496,22 @@ test('DISP repo: queries de equipes ativas e viaturas sem manutenção impeditiv
     },
   } as unknown as PoolClient
 
-  await repository.listActiveTeams(fakeClient)
-  await repository.listEligibleVehiclesForDispatch(fakeClient)
+  await repository.rankDispatchTeams(time, fakeClient)
+  await repository.listEligibleVehiclesForDispatch(time, fakeClient)
 
   assert.equal(queries.length, 2)
   assert.doesNotMatch(queries[0]!.sql, /SELECT \*/i)
   assert.match(queries[0]!.sql, /FROM svo\.teams/i)
-  assert.match(queries[0]!.sql, /WHERE active = true/i)
+  assert.match(queries[0]!.sql, /svo\.team_shifts/i)
+  assert.match(queries[0]!.sql, /svo\.team_members/i)
 
   assert.doesNotMatch(queries[1]!.sql, /SELECT \*/i)
   assert.match(queries[1]!.sql, /v\.status = 'AVAILABLE'/i)
   assert.match(queries[1]!.sql, /v\.operation_type = 'SVO'/i)
   assert.match(queries[1]!.sql, /'BODY' = ANY\(v\.categories\)/i)
   assert.match(queries[1]!.sql, /NOT EXISTS\s*\(\s*SELECT 1\s+FROM fleet\.maintenance_orders m[\s\S]*m\.blocks_vehicle = true[\s\S]*m\.status IN \('OPEN', 'IN_PROGRESS'\)/i)
-  assert.deepEqual(queries[1]!.params, [['OPEN', 'IN_TRANSIT', 'IN_SERVICE', 'IN_PROGRESS']])
+  assert.match(queries[1]!.sql, /FROM trip\.trips/i)
+  assert.deepEqual(queries[1]!.params, [time, ['OPEN', 'IN_TRANSIT', 'IN_SERVICE', 'IN_PROGRESS']])
 })
 
 test('DISP route: HTTP 401/403/200 respeita RBAC na rota /svo/dispatch-candidates', async () => {

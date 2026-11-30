@@ -131,7 +131,7 @@ export function createRequestsController(service: RequestsService) {
       return respondWithDomainErrors(
         res,
         next,
-        () => service.resubmitRequest(String(req.params.id), resubmitBody(req.body), req.usuario?.id ?? ''),
+        () => service.resubmitRequest(String(req.params.id), resubmitBody(req.body), req.usuario?.id ?? '', req.usuario?.permissions),
       )
     },
 

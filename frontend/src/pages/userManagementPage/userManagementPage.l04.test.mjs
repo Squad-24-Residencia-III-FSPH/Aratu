@@ -101,11 +101,20 @@ function jsonResponse(value, status = 200) {
 function createApi(initialUsers = [], options = {}) {
   const calls = []
   const users = initialUsers.map((user) => ({ ...user }))
+  const sectors = []
   let nextId = Math.max(0, ...users.map(({ id }) => Number(id))) + 1
 
   const api = async (requestPath, request = {}) => {
     calls.push({ path: requestPath, request })
 
+    if (requestPath === '/users/sectors') {
+      if (request.method === 'POST') {
+        const sector = { id: String(sectors.length + 1), ...JSON.parse(request.body) }
+        sectors.push(sector)
+        return jsonResponse(sector, 201)
+      }
+      return jsonResponse(sectors)
+    }
     if (requestPath === '/profiles') {
       if (options.profilesResponse) return options.profilesResponse(calls)
       return jsonResponse(profiles)
@@ -501,5 +510,31 @@ test('conflito 409 de revisão na edição permite recarregar dados atuais do us
       within(dialog).getByRole('textbox', { name: /Nome completo/ }).value,
       'Pessoa Atualizada Externamente',
     )
+  })
+})
+
+test('cadastra setor pelo formulário e envia o vínculo no cadastro do usuário', async () => {
+  const { api, calls } = createApi()
+  renderPage(api)
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('button', { name: 'Cadastrar usuário' }))
+  const account = await screen.findByRole('dialog')
+  await user.type(within(account).getByLabelText(/Nome completo/), 'Pessoa Fictícia')
+  await user.type(within(account).getByLabelText(/E-mail institucional/), 'setor-qa@example.test')
+  await selectOption(user, 'Perfil de acesso', 'Solicitante')
+  await user.type(within(account).getByLabelText(/Senha inicial/), 'senha-ficticia')
+  await user.click(within(account).getByRole('button', { name: 'Cadastrar setor' }))
+
+  const sector = await screen.findByRole('dialog', { name: 'Cadastrar setor' })
+  await user.type(within(sector).getByLabelText(/Código do setor/), 'QA-3')
+  await user.type(within(sector).getByLabelText(/Nome do setor/), 'Unidade Fictícia')
+  await user.click(within(sector).getByRole('button', { name: 'Salvar setor' }))
+
+  await waitFor(() => assert.match(within(account).getByRole('combobox', { name: 'Setor' }).textContent, /Unidade Fictícia/))
+  await user.click(within(account).getByRole('button', { name: 'Cadastrar usuário' }))
+  await waitFor(() => {
+    const submission = calls.find(({ path, request }) => path === '/users' && request.method === 'POST')
+    assert.equal(JSON.parse(submission?.request.body ?? '{}').sectorId, '1')
   })
 })

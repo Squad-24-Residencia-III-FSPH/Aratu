@@ -19,7 +19,7 @@ export const TRIP_AGENDA_COLUMNS: readonly DataTableColumn<GestorTripAgendaItem>
     key: 'request',
     header: 'Solicitação',
     width: 110,
-    render: (trip) => `#${trip.requestId}`,
+    render: (trip) => trip.requestId === null ? 'Criada pelo gestor' : `#${trip.requestId}`,
   },
   {
     key: 'route',

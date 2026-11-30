@@ -18,6 +18,11 @@ function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`)
 }
 
+const DRIVER_ACCOUNT_GRANT_SQL = `EXISTS (SELECT 1 FROM auth.role_permissions rp
+                JOIN auth.permissions p ON p.id = rp.permission_id
+               WHERE rp.role_id = r.id AND rp.is_active = true
+                 AND p.name = 'trips:execute:assigned')`
+
 /** Contrato de persistência usado pelos casos de uso e testes isolados do service. */
 export interface DriversRepositoryContract {
   withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T>
@@ -30,7 +35,7 @@ export interface DriversRepositoryContract {
   findByUserId(userId: string, client?: PoolClient): Promise<Driver | null>
   findUserAccount(userId: string, client?: PoolClient): Promise<DriverUserAccount | null>
   listEligibleAccounts(driverId?: string): Promise<EligibleDriverAccount[]>
-  listHistoryEvents(driverId: string): Promise<DriverHistoryEvent[]>
+  listHistoryEvents(driverId: string, limit?: number): Promise<DriverHistoryEvent[]>
   create(attributes: NormalizedDriverAttributes, status: DriverStatus, client: PoolClient): Promise<Driver>
   saveAttributes(id: string, expectedRevision: number, attributes: NormalizedDriverAttributes, client: PoolClient): Promise<DriverMutationResult>
   saveStatus(id: string, expectedRevision: number, status: DriverStatus, client: PoolClient): Promise<DriverMutationResult>
@@ -222,10 +227,7 @@ export class DriversRepository implements DriversRepositoryContract {
     const executor = client ?? this.pool
     const result = await executor.query<DriverUserAccount>(
       `SELECT u.id::text AS id, u.active,
-              EXISTS (SELECT 1 FROM auth.role_permissions rp
-                JOIN auth.permissions p ON p.id = rp.permission_id
-               WHERE rp.role_id = r.id AND rp.is_active = true
-                 AND p.name = 'trips:execute:assigned') AS "canExecuteTrips"
+              ${DRIVER_ACCOUNT_GRANT_SQL} AS "canExecuteTrips"
          FROM auth.users u
          JOIN auth.roles r ON r.id = u.role_id
         WHERE u.id = $1 AND r.active = true
@@ -236,7 +238,7 @@ export class DriversRepository implements DriversRepositoryContract {
   }
 
   /**
-   * Lista projeção mínima de contas `MOTORISTA` ativas e ainda não vinculadas,
+   * Lista projeção mínima de contas ativas e habilitadas para executar viagens e ainda não vinculadas,
    * incluindo opcionalmente a conta do motorista em edição (`driverId`).
    */
   async listEligibleAccounts(driverId?: string): Promise<EligibleDriverAccount[]> {
@@ -246,7 +248,8 @@ export class DriversRepository implements DriversRepositoryContract {
          JOIN auth.roles r ON r.id = u.role_id
          LEFT JOIN fleet.drivers d ON d.user_id = u.id
         WHERE u.active = true
-          AND r.name = 'MOTORISTA'
+          AND r.active = true
+          AND ${DRIVER_ACCOUNT_GRANT_SQL}
           AND (d.id IS NULL OR ($1::bigint IS NOT NULL AND d.id = $1::bigint))
         ORDER BY u.name ASC, u.id ASC`,
       [driverId ?? null],
@@ -257,7 +260,7 @@ export class DriversRepository implements DriversRepositoryContract {
   /**
    * Lista a trilha cronológica sanitizada de eventos do motorista sem expor snapshots de CPF/CNH.
    */
-  async listHistoryEvents(driverId: string): Promise<DriverHistoryEvent[]> {
+  async listHistoryEvents(driverId: string, limit?: number): Promise<DriverHistoryEvent[]> {
     const result = await this.pool.query<DriverHistoryEvent>(
       `SELECT id::text AS id,
               event_type AS "eventType",
@@ -268,8 +271,9 @@ export class DriversRepository implements DriversRepositoryContract {
               actor_snapshot->>'role' AS "actorRole"
          FROM fleet.driver_events
         WHERE driver_id = $1
-        ORDER BY occurred_at DESC, id DESC`,
-      [driverId],
+        ORDER BY occurred_at DESC, id DESC
+        LIMIT $2`,
+      [driverId, limit ?? null],
     )
     return result.rows
   }

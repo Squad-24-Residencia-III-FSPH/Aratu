@@ -1,4 +1,5 @@
 import type { Profile } from '../auth/profiles.ts'
+import type { TripAgendaItem } from '../trips/tripAgendaTypes.ts'
 
 /** Caminho canônico da tela dedicada de agenda de viagens do Gestor (FROTA / T04-P03). */
 export const TRIP_AGENDA_PATH = '/viagens/agenda'
@@ -6,17 +7,9 @@ export const TRIP_AGENDA_PATH = '/viagens/agenda'
 /** Perfis autorizados a consultar `GET /trips` (`SCHEDULING_ROLES` em `backend/src/routes/trips.routes.ts`). */
 export const TRIP_AGENDA_ROLES: readonly Profile[] = ['GESTOR']
 
-/** Perfis autorizados a consultar o Dashboard gerencial (`MANAGEMENT_ROLES` em `backend/src/routes/dashboard.routes.ts`). */
-export const DASHBOARD_READ_ROLES: readonly Profile[] = ['GESTOR', 'ADMINISTRADOR']
-
 /** Indica se o perfil possui permissão para consultar a agenda de viagens (`GET /trips`). */
 export function canAccessTripAgenda(profile: Profile | null): boolean {
   return profile !== null && TRIP_AGENDA_ROLES.includes(profile)
-}
-
-/** Indica se o perfil possui permissão para consultar o Dashboard gerencial. */
-export function canAccessDashboard(profile: Profile | null): boolean {
-  return profile !== null && DASHBOARD_READ_ROLES.includes(profile)
 }
 
 /** Estados operacionais ativos exibidos por padrão na Agenda de hoje e em `TripAgendaPage` (exclui `CANCELED`). */
@@ -161,21 +154,7 @@ export interface DashboardIndicatorsQuery {
 export type DashboardPeriodPreset = 'today' | '7days' | '30days' | '90days' | '6months' | '12months' | 'custom'
 
 /** Viagem resumida devolvida por `GET /trips` para a agenda do Gestor. */
-export interface GestorTripAgendaItem {
-  id: string
-  requestId: string
-  status: string
-  scheduledStart: string
-  scheduledEnd: string
-  startedAt: string | null
-  finishedAt: string | null
-  startKm: number | null
-  endKm: number | null
-  vehicleLicensePlate: string
-  driverName: string
-  origin: string
-  destination: string
-}
+export type GestorTripAgendaItem = TripAgendaItem
 
 /** Resumo de viagem agendada para o bloco futuro do Dashboard. */
 export interface ScheduledTripSummary {

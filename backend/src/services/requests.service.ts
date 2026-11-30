@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg'
 import type { AuditLogger } from '../types/audit.types'
 import type { RequestsRepositoryContract } from '../repositories/requests.repository'
 import { INITIAL_REQUEST_STATUS, REQUEST_STATUSES, RequestServiceError } from '../types/request.types'
+import { MAX_PASSENGERS } from '../types/trip.types'
 import { LEGACY_ROLE_PERMISSIONS } from '../types/permission.types'
 import type {
   CreateRequestBody,
@@ -81,19 +82,13 @@ function assertDateIsNotPast(requestedDate: string, requestedTime: string): void
 
 function parsePassengers(value: unknown): number {
   if (value === undefined || value === null || value === '') return 1
-  if (typeof value === 'number') {
-    if (Number.isSafeInteger(value) && value >= 1) return value
-    throw new RequestServiceError(400, 'passengers deve ser um número inteiro maior ou igual a 1.')
+  const trimmed = typeof value === 'string' ? value.trim() : null
+  if (trimmed === '') return 1
+  const passengers = trimmed && ID_PATTERN.test(trimmed) ? Number(trimmed) : value
+  if (typeof passengers === 'number' && Number.isInteger(passengers) && passengers >= 1 && passengers <= MAX_PASSENGERS) {
+    return passengers
   }
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (!trimmed) return 1
-    if (ID_PATTERN.test(trimmed)) {
-      const parsed = Number(trimmed)
-      if (Number.isSafeInteger(parsed) && parsed >= 1) return parsed
-    }
-  }
-  throw new RequestServiceError(400, 'passengers deve ser um número inteiro maior ou igual a 1.')
+  throw new RequestServiceError(400, `Informe uma quantidade inteira de passageiros entre 1 e ${MAX_PASSENGERS.toLocaleString('pt-BR')}.`)
 }
 
 function parseNotes(value: unknown): string | null {
@@ -157,6 +152,7 @@ function toActorSnapshot(actor: RequestActorSnapshot): RequestActorSnapshot {
     email: actor.email,
     role: actor.role,
     sector: actor.sector ?? null,
+    sectorId: actor.sectorId ?? null,
   }
 }
 
@@ -239,6 +235,7 @@ export class RequestsService {
     id: string,
     body: ResubmitRequestBody,
     requesterId: string,
+    permissions: readonly string[] = [],
   ): Promise<RequestDetail> {
     if (!ID_PATTERN.test(id)) throw new RequestServiceError(400, 'Identificador de solicitação inválido.')
     if (!ID_PATTERN.test(requesterId)) throw new RequestServiceError(401, 'Usuário autenticado inválido.')
@@ -304,7 +301,7 @@ export class RequestsService {
       }, client)
     })
 
-    const detail = await this.repository.findById(id, requesterId)
+    const detail = await this.repository.findById(id, requesterId, this.historyScope(requesterId, permissions))
     if (!detail) throw new RequestServiceError(404, 'Solicitação não encontrada.')
     return detail
   }
@@ -392,7 +389,7 @@ export class RequestsService {
     }
 
     const requesterId = this.requesterScope(actor, 'requests:read:own', 'requests:read:all')
-    const request = await this.repository.findById(id, requesterId)
+    const request = await this.repository.findById(id, requesterId, this.historyScope(actor.id, this.grants(actor)))
 
     if (!request) {
       throw new RequestServiceError(404, 'Solicitação não encontrada.')
@@ -420,9 +417,19 @@ export class RequestsService {
     return this.repository.listHistory(id, page, pageSize)
   }
 
+  private grants(actor: RequestActor): readonly string[] {
+    return actor.permissions ?? LEGACY_ROLE_PERMISSIONS[actor.role] ?? []
+  }
+
+  private historyScope(id: string, grants: readonly string[]): { pageSize: number; requesterId?: string } | undefined {
+    if (grants.includes('requests:history:read:all')) return { pageSize: DEFAULT_PAGE_SIZE }
+    if (grants.includes('requests:history:read:own')) return { pageSize: DEFAULT_PAGE_SIZE, requesterId: id }
+    return undefined
+  }
+
   /** Resolve escopo próprio/todos pelas permissões efetivas da sessão, sem confiar no código do perfil. */
   private requesterScope(actor: RequestActor, ownPermission: string, allPermission: string): string | undefined {
-    const grants = actor.permissions ?? LEGACY_ROLE_PERMISSIONS[actor.role] ?? []
+    const grants = this.grants(actor)
     if (grants.includes(allPermission)) return undefined
     if (grants.includes(ownPermission)) return actor.id
     throw new RequestServiceError(403, 'Seu perfil não permite consultar esta solicitação.')

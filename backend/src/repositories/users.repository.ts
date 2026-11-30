@@ -9,6 +9,7 @@ import type {
   PaginatedUsers,
   CurrentUserAuthorizationContext,
 } from '../types/auth'
+import type { SectorOption } from '../types/user.types'
 
 /**
  * Contrato para operações de persistência e consulta da entidade de usuários (`auth.users`).
@@ -36,6 +37,9 @@ export interface UsersRepositoryContract {
   findAuthorizationById?(id: string): Promise<CurrentUserAuthorizationContext | null>
   findByIdForUpdate(id: string, client: PoolClient): Promise<User | null>
   list(filters: UserFilters): Promise<PaginatedUsers>
+  listSectors(): Promise<SectorOption[]>
+  findActiveSectorForShare(id: string, client: PoolClient): Promise<SectorOption | null>
+  createSector(input: Omit<SectorOption, 'id'>, client: PoolClient): Promise<SectorOption>
   create(input: CreateUserInput, client?: PoolClient): Promise<User>
   save(id: string, input: UpdateUserInput, client?: PoolClient): Promise<UpdateUserResult>
 }
@@ -162,6 +166,7 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
          u.role_id::text AS "roleId",
          r.name AS role,
          r.display_name AS "roleDisplayName",
+         u.sector_id::text AS "sectorId",
          u.active,
          u.revision,
          u.created_at AS "createdAt",
@@ -194,6 +199,7 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
          u.role_id::text AS "roleId",
          r.name AS role,
          r.display_name AS "roleDisplayName",
+         u.sector_id::text AS "sectorId",
          u.active,
          u.revision,
          u.created_at AS "createdAt",
@@ -268,6 +274,7 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
          u.role_id::text AS "roleId",
          r.name AS role,
          r.display_name AS "roleDisplayName",
+         u.sector_id::text AS "sectorId",
          u.active,
          u.revision,
          u.created_at AS "createdAt",
@@ -289,6 +296,34 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
     }
   }
 
+  /** Lista setores ativos para vinculação administrativa. */
+  async listSectors(): Promise<SectorOption[]> {
+    const result = await this.pool.query<SectorOption>(
+      'SELECT id::text AS id, code, name FROM auth.sectors WHERE is_active ORDER BY name, id',
+    )
+    return result.rows
+  }
+
+  /** Estabiliza o setor até a conclusão do vínculo. */
+  async findActiveSectorForShare(id: string, client: PoolClient): Promise<SectorOption | null> {
+    const result = await client.query<SectorOption>(
+      'SELECT id::text AS id, code, name FROM auth.sectors WHERE id = $1 AND is_active FOR SHARE',
+      [id],
+    )
+    return result.rows[0] ?? null
+  }
+
+  /** Persiste o setor na mesma transação da auditoria do cadastro. */
+  async createSector(input: Omit<SectorOption, 'id'>, client: PoolClient): Promise<SectorOption> {
+    const result = await client.query<SectorOption>(
+      'INSERT INTO auth.sectors (code, name) VALUES ($1, $2) RETURNING id::text AS id, code, name',
+      [input.code, input.name],
+    )
+    const sector = result.rows[0]
+    if (!sector) throw new Error('O setor cadastrado não foi retornado.')
+    return sector
+  }
+
   /**
    * Cria um novo usuário no banco normalizando o e-mail e vinculando ao perfil via role_id.
    *
@@ -302,18 +337,19 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
     const active = input.active ?? true
 
     const result = await executor.query<User>(
-      `INSERT INTO auth.users (name, email, password_hash, role_id, active)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO auth.users (name, email, password_hash, role_id, active, sector_id)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING
          id::text AS id,
          name,
          email,
          role_id::text AS "roleId",
+         sector_id::text AS "sectorId",
          active,
          revision,
          created_at AS "createdAt",
          updated_at AS "updatedAt"`,
-      [input.name, normalizedEmail, input.passwordHash, input.roleId, active],
+      [input.name, normalizedEmail, input.passwordHash, input.roleId, active, input.sectorId ?? null],
     )
 
     const user = result.rows[0]
@@ -376,6 +412,11 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
       params.push(input.roleId)
     }
 
+    if (input.sectorId !== undefined) {
+      setClauses.push(`sector_id = $${paramIndex++}`)
+      params.push(input.sectorId)
+    }
+
     if (input.active !== undefined) {
       setClauses.push(`active = $${paramIndex++}`)
       params.push(input.active)
@@ -409,6 +450,7 @@ export class UsersRepository implements UserRepository, UsersRepositoryContract 
           name,
           email,
           role_id::text AS "roleId",
+          sector_id::text AS "sectorId",
           active,
           revision,
           created_at AS "createdAt",

@@ -56,6 +56,7 @@ import {
   mapUserApiError,
 } from './userManagementHelpers'
 import type { UserFormField } from './userManagementHelpers'
+import UserSectorField from './UserSectorField'
 import styles from './UserManagementPage.module.css'
 
 const pageSize = 10
@@ -65,6 +66,7 @@ const initialFormValues: UserFormValues = {
   email: '',
   password: '',
   roleId: '',
+  sectorId: '',
   active: true,
 }
 
@@ -357,6 +359,7 @@ export default function UserManagementPage() {
       email: user.email,
       password: '',
       roleId: user.roleId,
+      sectorId: user.sectorId ?? '',
       active: user.active,
     })
     setFormErrors({})
@@ -405,6 +408,7 @@ export default function UserManagementPage() {
         email: freshUser.email,
         password: '',
         roleId: freshUser.roleId,
+        sectorId: freshUser.sectorId ?? '',
         active: freshUser.active,
       })
       setFormErrors({})
@@ -455,6 +459,7 @@ export default function UserManagementPage() {
           name: formValues.name.trim(),
           email: formValues.email.trim(),
           roleId: formValues.roleId,
+          ...(formValues.sectorId ? { sectorId: formValues.sectorId } : {}),
           password: formValues.password,
           active: formValues.active ?? true,
         })
@@ -464,6 +469,8 @@ export default function UserManagementPage() {
           name: formValues.name.trim(),
           email: formValues.email.trim(),
           roleId: formValues.roleId,
+          ...((formValues.sectorId ?? '') !== (editingUser.sectorId ?? '')
+            ? { sectorId: formValues.sectorId || null } : {}),
           revision: editingUser.revision,
         })
         setSuccessNotice(`Usuário atualizado com sucesso (ID #${savedUser.id}).`)
@@ -991,6 +998,9 @@ export default function UserManagementPage() {
                   sx={fieldSx}
                 />
               </Box>
+
+              {formOpen && <UserSectorField api={api} value={formValues.sectorId ?? ''} disabled={saving}
+                canCreate={canCreate} onChange={(value) => updateFormValue('sectorId', value)} />}
 
               {formMode === 'create' && (
                 <>

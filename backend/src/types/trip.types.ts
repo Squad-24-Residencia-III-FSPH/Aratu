@@ -1,5 +1,8 @@
 import type { DriverAvailability, VehicleAvailability } from './availability.types'
 
+/** Limite da quantidade de passageiros persistida no PostgreSQL. */
+export const MAX_PASSENGERS = 2_147_483_647
+
 /** Situações de solicitação e viagem envolvidas no agendamento e na execução. */
 export const SCHEDULING_STATUSES = {
   approvedRequest: 'APPROVED',

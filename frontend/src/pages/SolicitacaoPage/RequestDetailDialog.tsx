@@ -20,13 +20,16 @@ import { accessibleControls } from '../../components/ui/accessibleControls'
 import StateFeedback from '../../components/ui/StateFeedback'
 import StatusChip from '../../components/ui/StatusChip'
 import { REQUEST_STATUS_LABELS, REQUEST_STATUS_TONES } from '../../requests/requestPresentation'
-import { getRequest } from '../../services/requestsService'
+import { getRequest, getRequestHistory } from '../../services/requestsService'
+import type { PaginatedRequestHistory } from '../../requests/requestTypes'
 import type { RequestDetailView } from '../../services/requestsService'
 import { formatCalendarDate, formatDateTime } from '../../utils/dates'
 import {
   buildRequestTimeline,
   describeTripStage,
   formatTripVehicle,
+  mapStoredEventToStep,
+  type TimelineStep,
   TRIP_DETAIL_STATUS_LABELS,
   TRIP_DETAIL_STATUS_TONES,
 } from './requestFormValidation'
@@ -65,6 +68,76 @@ function DetailGrid({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+    </Box>
+  )
+}
+
+function TimelineSteps({ steps }: { steps: readonly TimelineStep[] }) {
+  return (
+    <Stack component="ol" spacing={1.5} sx={{ m: 0, pl: 2.5 }}>
+      {steps.map((step) => (
+        <Box component="li" key={step.key}>
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: step.state === 'pending' ? 500 : 700,
+              color: step.state === 'rejected' ? 'error.main' : 'text.primary',
+            }}
+          >
+            {step.title}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
+            {step.subtitle}
+          </Typography>
+        </Box>
+      ))}
+    </Stack>
+  )
+}
+
+function RequestHistory({ api, requestId }: { api: ApiRequest; requestId: string }) {
+  const [page, setPage] = useState<number | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<{ key: string; data?: PaginatedRequestHistory; error?: string }>()
+  const key = `${page}:${attempt}`
+
+  useEffect(() => {
+    if (page === null) return
+    const controller = new AbortController()
+    void getRequestHistory(api, requestId, page, undefined, controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setResult({ key, data }) },
+      (error: unknown) => {
+        if (!controller.signal.aborted) {
+          setResult({ key, error: error instanceof Error ? error.message : 'Não foi possível carregar o histórico.' })
+        }
+      },
+    )
+    return () => controller.abort()
+  }, [api, key, page, requestId])
+
+  if (page === null) {
+    return <Button onClick={() => setPage(1)} sx={{ minHeight: 44, mt: 1 }}>Consultar histórico completo</Button>
+  }
+  if (result?.key !== key) return <StateFeedback kind="loading" title="Carregando histórico da solicitação..." />
+  if (!result.data) {
+    return <StateFeedback kind="error" title={result.error ?? 'Não foi possível carregar o histórico.'}
+      actionLabel="Tentar novamente" onAction={() => setAttempt((count) => count + 1)} />
+  }
+  const { items, totalPages } = result.data
+  return (
+    <Box component="section" aria-label="Histórico completo da solicitação" sx={{ mt: 2 }}>
+      <Typography component="h3" variant="subtitle2" sx={{ mb: 1 }}>Histórico completo</Typography>
+      {items.length === 0
+        ? <StateFeedback kind="empty" title="Nenhum evento registrado." />
+        : <TimelineSteps steps={items.map(mapStoredEventToStep)} />}
+      {totalPages > 1 && (
+        <Stack component="nav" aria-label="Paginação do histórico da solicitação" direction="row"
+          sx={{ mt: 1, gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
+          <Button onClick={() => setPage(page - 1)} disabled={page <= 1} sx={{ minHeight: 44 }}>Anterior</Button>
+          <Typography role="status">Página {page} de {totalPages}</Typography>
+          <Button onClick={() => setPage(page + 1)} disabled={page >= totalPages} sx={{ minHeight: 44 }}>Próxima</Button>
+        </Stack>
+      )}
     </Box>
   )
 }
@@ -274,24 +347,8 @@ export default function RequestDetailDialog({
               <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
                 Andamento
               </Typography>
-              <Stack component="ol" spacing={1.5} sx={{ m: 0, pl: 2.5 }}>
-                {buildRequestTimeline(detail).map((step) => (
-                  <Box component="li" key={step.key}>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: step.state === 'pending' ? 500 : 700,
-                        color: step.state === 'rejected' ? 'error.main' : 'text.primary',
-                      }}
-                    >
-                      {step.title}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', overflowWrap: 'anywhere' }}>
-                      {step.subtitle}
-                    </Typography>
-                  </Box>
-                ))}
-              </Stack>
+              <TimelineSteps steps={buildRequestTimeline(detail)} />
+              {detail.events !== undefined && <RequestHistory key={queryKey} api={api} requestId={detail.id} />}
             </Box>
           </Stack>
         )}

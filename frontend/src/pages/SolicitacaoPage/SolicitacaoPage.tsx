@@ -332,7 +332,7 @@ function SolicitacaoContent() {
     const pendingDetail = pendingResubmitDetailRef.current
     if (pendingDetail) {
       pendingResubmitDetailRef.current = null
-      setNewFormDraft({
+      const initialDraft: RequestFormValues = {
         requestedDate: pendingDetail.requestedDate,
         requestedTime: pendingDetail.requestedTime,
         origin: pendingDetail.origin,
@@ -341,11 +341,13 @@ function SolicitacaoContent() {
         purpose: pendingDetail.purpose,
         specialRequirements: pendingDetail.specialRequirements ?? '',
         notes: pendingDetail.notes ?? '',
-      })
+      }
+      setNewFormDraft(initialDraft)
       setResubmitTarget({
         id: pendingDetail.id,
         revision: pendingDetail.revision ?? 1,
         rejectionReason: pendingDetail.decisionReason,
+        initialDraft,
       })
       setNewDialogLocalOpen(true)
       return
@@ -686,6 +688,7 @@ function SolicitacaoContent() {
         resubmitTarget={resubmitTarget}
         onChangeDraft={setNewFormDraft}
         onClose={handleCloseNewDialog}
+        onDiscardDraft={clearNewFormDraft}
         onExited={handleNewDialogExited}
         onCreated={handleCreated}
         onResubmitted={handleResubmitted}

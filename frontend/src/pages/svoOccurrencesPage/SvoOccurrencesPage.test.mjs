@@ -350,7 +350,7 @@ test('confirma triagem PENDING -> CONFIRMED, trata 409 e despacha ordem usando /
   }
   const { api, calls } = makeApi({
     onListOccurrences: () => jsonResponse(state.occurrences),
-    onDetail: (id) => jsonResponse(makeDetail({ id, status: state.occurrences[0].status })),
+    onDetail: (id) => jsonResponse(makeDetail({ ...state.occurrences[0], id })),
     onConfirmOccurrence: () => {
       state.occurrences = [makeOccurrence({
         id: '1', status: 'CONFIRMED', revision: 2, dispatchRequestedAt: '2026-11-23T09:10:00.000Z',
@@ -373,7 +373,7 @@ test('confirma triagem PENDING -> CONFIRMED, trata 409 e despacha ordem usando /
     },
     onCreateOrder: (init) => {
       const payload = JSON.parse(init.body)
-      assert.deepEqual(payload, { occurrenceId: '1', teamId: '1', vehicleId: '10' })
+      assert.deepEqual(payload, { occurrenceId: '1', teamId: '1', vehicleId: '10', expectedRevision: 2 })
       if (state.conflictDispatchOnce) {
         state.conflictDispatchOnce = false
         state.candidates = {

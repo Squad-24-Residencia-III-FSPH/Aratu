@@ -130,6 +130,58 @@ describe('Solicitações de viagem — abertura (FROTA-80)', () => {
     assert.equal(audits.rows[0]?.total, 0)
   }
 
+  test('setor do cadastro acompanha o usuário e fica congelado no pedido original', async () => {
+    const admin = getUser('ADMINISTRADOR')
+    const requester = getUser('SOLICITANTE')
+    async function createSector(code: string, name: string): Promise<string> {
+      const response = await fetch(baseUrl + '/users/sectors', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + admin.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, name }),
+      })
+      assert.equal(response.status, 201)
+      return (await response.json() as { id: string }).id
+    }
+    async function assignSector(sectorId: string, revision: number): Promise<void> {
+      const response = await fetch(baseUrl + '/users/' + requester.id, {
+        method: 'PUT',
+        headers: { Authorization: 'Bearer ' + admin.token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: requester.name, email: requester.email, roleId: requester.roleId, revision, sectorId }),
+      })
+      assert.equal(response.status, 200)
+      assert.equal((await response.json() as { sectorId: string }).sectorId, sectorId)
+    }
+    async function submit(): Promise<string> {
+      const response = await submitRequest(validRequest)
+      assert.equal(response.status, 201)
+      return (await response.json() as { id: string }).id
+    }
+    async function getSector(id: string): Promise<string | null> {
+      const response = await fetch(baseUrl + '/requests/' + id, {
+        headers: { Authorization: 'Bearer ' + requester.token },
+      })
+      assert.equal(response.status, 200)
+      return (await response.json() as { requesterSector: string | null }).requesterSector
+    }
+
+    const legacyId = await submit()
+    const first = await createSector('QA-01', 'Unidade Fictícia A')
+    const second = await createSector('QA-02', 'Unidade Fictícia B')
+    await assignSector(first, 1)
+    const firstRequest = await submit()
+    await assignSector(second, 2)
+    const secondRequest = await submit()
+
+    assert.equal(await getSector(legacyId), null)
+    assert.equal(await getSector(firstRequest), 'Unidade Fictícia A')
+    assert.equal(await getSector(secondRequest), 'Unidade Fictícia B')
+    const snapshot = await pool.query<{ sectorId: string }>(
+      "SELECT requester_snapshot->>'sectorId' AS \"sectorId\" FROM trip.requests WHERE id = $1",
+      [firstRequest],
+    )
+    assert.equal(snapshot.rows[0]?.sectorId, first)
+  })
+
   test('IT-REQUEST-01: criação válida ignora status/autoria forjados e grava solicitação, evento e auditoria', async () => {
     const serviceId = await createService()
     const requester = getUser('SOLICITANTE')

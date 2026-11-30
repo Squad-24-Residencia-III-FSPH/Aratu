@@ -462,7 +462,7 @@ test('DashboardPage consome API real, persiste recorte na URL e não quebra ao l
   assert.equal(document.activeElement?.textContent, '7 dias')
 })
 
-test('DashboardPage permite leitura ao perfil ADMINISTRADOR com bloco SVO', async () => {
+test('DashboardPage respeita as concessões de leitura geral e do bloco SVO', async () => {
   const api = async (url) => {
     if (url === '/dashboard/summary') return jsonResponse(sampleSummary())
     if (url === '/vehicles') return jsonResponse([sampleVehicle('4', 'TQA5V23')])
@@ -486,4 +486,15 @@ test('DashboardPage permite leitura ao perfil ADMINISTRADOR com bloco SVO', asyn
   assert.equal(screen.queryByText(/Acesso restrito/), null)
   assert.ok(await screen.findByText('Indicadores do SVO'))
   assert.ok(screen.getByText('Tempo médio até a coleta'))
+
+  cleanup()
+  const custom = { ...auth, session: { ...fakeSession('PERFIL_FICTICIO'), permissions: ['dashboard:read'] } }
+  render(createElement(
+    AuthContext.Provider,
+    { value: custom },
+    createElement(MemoryRouter, { initialEntries: ['/frota/dashboard'] }, createElement(DashboardPage)),
+  ))
+  assert.ok(await screen.findByText('Veículos disponíveis'))
+  assert.equal(screen.queryByText(/Acesso restrito/), null)
+  assert.equal(screen.queryByText('Indicadores do SVO'), null)
 })

@@ -6,10 +6,18 @@ export interface ManagedUser {
   roleId: string
   role: string
   roleDisplayName?: string
+  sectorId?: string | null
   active: boolean
   revision: number
   createdAt: string
   updatedAt: string
+}
+
+/** Setor disponível para vínculo no cadastro de usuários. */
+export interface SectorOption {
+  id: string
+  code: string
+  name: string
 }
 
 /** Página de usuários com metadados de paginação. */
@@ -35,6 +43,7 @@ export interface CreateUserInput {
   name: string
   email: string
   roleId: string
+  sectorId?: string | null
   password: string
   active: boolean
 }
@@ -44,5 +53,6 @@ export interface UpdateUserInput {
   name: string
   email: string
   roleId: string
+  sectorId?: string | null
   revision: number
 }

@@ -66,6 +66,7 @@ export interface RequestActorSnapshot {
   email: string
   role: UserRole
   sector?: string | null
+  sectorId?: string | null
 }
 
 /** Serviço ativo copiado para o contexto vigente no momento da solicitação. */

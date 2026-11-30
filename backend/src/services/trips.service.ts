@@ -7,6 +7,7 @@ import {
   DEFAULT_EXECUTION_REASONS,
   DEFAULT_SCHEDULING_REASON,
   DirectTripContext,
+  MAX_PASSENGERS,
   SCHEDULING_STATUSES,
   TRIP_STATUSES,
   TripServiceError,
@@ -36,7 +37,6 @@ import type { AvailabilityService } from './availability.service'
 const ID_PATTERN = /^[1-9]\d*$/
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MAX_ODOMETER_KM = 2_147_483_647
-const MAX_PASSENGERS = 2_147_483_647
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const MISSING_EVIDENCE_MESSAGE = 'Viagem sem evidências do odômetro não pode ser confirmada'
 const IN_PROGRESS_CONFLICT_MESSAGE = 'Já existe viagem em andamento com este veículo ou motorista.'

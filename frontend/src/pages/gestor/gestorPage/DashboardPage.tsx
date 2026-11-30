@@ -33,7 +33,7 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material'
-import { resolveProfile } from '../../../auth/profiles.ts'
+import { hasPermission } from '../../../auth/access.ts'
 import { useAuth } from '../../../auth/useAuth.ts'
 import { accessibleControls } from '../../../components/ui/accessibleControls.ts'
 import DataTable, { type DataTableColumn } from '../../../components/ui/DataTable.tsx'
@@ -50,7 +50,6 @@ import { listMaintenance } from '../../../services/maintenanceService.ts'
 import {
   DASHBOARD_MAX_PERIOD_DAYS,
   PENDING_VALIDATION_INDICATORS,
-  canAccessDashboard,
   type DashboardPeriodPreset,
   type ScheduledTripSummary,
   type VehicleIndicators,
@@ -276,8 +275,8 @@ const MAINTENANCE_COLUMNS: readonly DataTableColumn<UpcomingMaintenanceRow>[] = 
 /** Dashboard analítico gerencial integrado às APIs de resumo e indicadores do PostgreSQL. */
 export default function DashboardPage() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = canAccessDashboard(profile)
+  const allowed = hasPermission(session, 'dashboard:read')
+  const canReadSvo = hasPermission(session, 'dashboard:svo:read')
   const dashboard = useDashboard(api, allowed)
   const [statusAnnouncement, setStatusAnnouncement] = useState('')
   const [futureDays, setFutureDays] = useState<number>(30)
@@ -1336,7 +1335,7 @@ export default function DashboardPage() {
             </Box>
           )}
 
-          {(summary?.svo || indicators?.svo) && (
+          {canReadSvo && (summary?.svo || indicators?.svo) && (
             <Box component="section" aria-labelledby="svo-summary-title" sx={{ mb: 3 }}>
               <Stack
                 direction={{ xs: 'column', sm: 'row' }}

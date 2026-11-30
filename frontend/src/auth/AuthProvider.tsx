@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { AuthContext } from './AuthContext'
-import { AuthIdentityError, getCurrentUser, login } from './loginService'
+import { AuthIdentityError, CURRENT_USER_PATH, getCurrentUser, login, parseAuthenticatedIdentity } from './loginService'
 import { logout as requestLogout } from './logoutService'
 import { clearSession, readSession, saveSession, SESSION_KEY } from './sessionStorage'
 import type { AuthSession, LoginCredentials, SignInOptions } from './types'
 import { createApiClient } from '../api/client'
 import { waitForApi } from '../api/availability'
 import { SESSION_EXPIRED, tokenExpiresAt, tokenUserId } from './token'
-import { REVALIDATION_THROTTLE_MS, resolveRevalidationPath } from './revalidation'
+import { REVALIDATION_THROTTLE_MS } from './revalidation'
 import { createSessionDraftStore, SessionDraftContext } from './sessionDrafts'
 import { SessionExpiryPrompt } from './SessionExpiryPrompt'
 
@@ -21,6 +21,13 @@ const SIGNED_OUT_ELSEWHERE = 'Sua sessão foi encerrada em outra aba. Entre nova
 const LOGOUT_UNCONFIRMED = 'Você saiu deste navegador, mas não foi possível confirmar a saída com o servidor.'
 const STORAGE_CLEANUP_FAILED = 'O navegador impediu a limpeza da sessão. Limpe os dados deste site para encerrar o acesso nas outras abas.'
 const DIFFERENT_ACCOUNT_REAUTH = 'As credenciais informadas pertencem a outra conta. Para trocar de usuário, faça logout antes.'
+
+function sameSession(left: AuthSession | null, right: AuthSession | null): boolean {
+  return left?.token === right?.token && left?.nome === right?.nome && left?.perfil === right?.perfil
+    && JSON.stringify(left?.permissions) === JSON.stringify(right?.permissions)
+    && left?.profile?.id === right?.profile?.id && left?.profile?.displayName === right?.profile?.displayName
+    && left?.profile?.revision === right?.profile?.revision && left?.homePath === right?.homePath
+}
 
 function currentAppRoutePath(): string | null {
   if (typeof window === 'undefined') return null
@@ -103,9 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     const current = sessionRef.current
     if (next?.token === blockedToken.current) next = null
     if (!next && current?.token === previewToken.current) return
-    if (next?.token === current?.token && next?.nome === current?.nome && next?.perfil === current?.perfil
-      && JSON.stringify(next?.permissions) === JSON.stringify(current?.permissions)
-      && next?.profile?.revision === current?.profile?.revision && next?.homePath === current?.homePath) return
+    if (sameSession(next, current)) return
     if (next) blockedToken.current = undefined
     const expired = Boolean(current && (tokenExpiresAt(current.token, current.perfil) ?? 0) <= Date.now())
     if (!next) {
@@ -166,8 +171,6 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     reconcileSession()
     const current = sessionRef.current
     if (!current || current.token === previewToken.current) return
-    const path = resolveRevalidationPath(current.perfil)
-    if (!path) return
     if (revalidationInFlight.current?.token === current.token) {
       await revalidationInFlight.current.promise
       return
@@ -179,10 +182,31 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     const expectedToken = current.token
     const promise = (async () => {
       try {
-        const response = await api(path, { method: 'GET', cache: 'no-store' })
-        if (response.ok && sessionRef.current?.token === expectedToken) {
-          lastRevalidated.current = { token: expectedToken, at: Date.now() }
+        const response = await api(CURRENT_USER_PATH, { method: 'GET', cache: 'no-store' })
+        if (!response.ok) return
+        const identity = parseAuthenticatedIdentity(await response.json())
+        reconcileSession()
+        const active = sessionRef.current
+        if (active?.token !== expectedToken) return
+        if (identity.id !== tokenUserId(expectedToken) || identity.perfil !== active.perfil
+          || (active.profile && identity.profile && active.profile.id !== identity.profile.id)) {
+          endSession('A conta ou o perfil mudou. Entre novamente para continuar.', expectedToken)
+          return
         }
+
+        if (active.profile && identity.profile && identity.profile.revision < active.profile.revision) return
+        const updated = {
+          ...active,
+          nome: identity.nome,
+          ...(identity.profile ? { profile: identity.profile } : {}),
+          ...(identity.permissions ? { permissions: identity.permissions } : {}),
+          ...(identity.homePath !== undefined ? { homePath: identity.homePath } : {}),
+        }
+        if (!sameSession(active, updated)) {
+          saveSession(updated)
+          replaceSession(updated)
+        }
+        lastRevalidated.current = { token: expectedToken, at: Date.now() }
       } catch {
         // Falha de rede ou indisponibilidade não deve encerrar sessão já válida;
         // respostas 401 já foram tratadas de forma unificada em `api`.
@@ -194,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     })()
     revalidationInFlight.current = { token: expectedToken, promise }
     await promise
-  }, [api, reconcileSession])
+  }, [api, endSession, reconcileSession, replaceSession])
 
   useEffect(() => {
     if (!session || session.permissions !== undefined || session.token === previewToken.current) return

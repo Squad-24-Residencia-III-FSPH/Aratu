@@ -178,6 +178,7 @@ export interface CreateSvoOrderDispatchInput {
   occurrenceId: string
   teamId: string
   vehicleId: string
+  expectedRevision?: number
 }
 
 /** Resposta de geração em `POST /svo/orders`. */

@@ -189,9 +189,15 @@ export async function getRequest(api: ApiRequest, id: string): Promise<RequestDe
 }
 
 /** Busca a história imutável de decisões e versões da solicitação. */
-export async function getRequestHistory(api: ApiRequest, id: string, page = 1, pageSize = 20): Promise<PaginatedRequestHistory> {
+export async function getRequestHistory(
+  api: ApiRequest,
+  id: string,
+  page = 1,
+  pageSize = 20,
+  signal?: AbortSignal,
+): Promise<PaginatedRequestHistory> {
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
-  const response = await api(`/requests/${encodeURIComponent(id)}/history?${query}`)
+  const response = await api(`/requests/${encodeURIComponent(id)}/history?${query}`, signal ? { signal } : undefined)
   const body = await parseResponse(response, 'Não foi possível carregar o histórico da solicitação.')
   if (!isRecord(body) || !Array.isArray(body.items) || !body.items.every(isRequestHistoryItem)
     || !Number.isInteger(body.total) || !Number.isInteger(body.page)

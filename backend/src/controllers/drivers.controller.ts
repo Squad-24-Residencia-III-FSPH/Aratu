@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
-import { DriverServiceError } from '../types/driver.types'
+import { hasPermission } from '../middlewares/rbac.middleware'
+import { DRIVER_HISTORY_PERMISSIONS, DriverServiceError } from '../types/driver.types'
 import type {
   ChangeDriverStatusInput,
   CreateDriverInput,
@@ -62,7 +63,8 @@ export function createDriversController(service: DriversService) {
     },
 
     getById(req: Request, res: Response, next: NextFunction): Promise<void> {
-      return respondWithDomainErrors(res, next, () => service.getDriverDetails(String(req.params.id)))
+      const canReadHistory = DRIVER_HISTORY_PERMISSIONS.every((permission) => hasPermission(req.usuario, permission))
+      return respondWithDomainErrors(res, next, () => service.getDriverDetails(String(req.params.id), canReadHistory))
     },
 
     listEvents(req: Request, res: Response, next: NextFunction): Promise<void> {

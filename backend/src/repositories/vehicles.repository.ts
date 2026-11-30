@@ -11,6 +11,10 @@ import type {
 import type { EntityHistoryFilters, EntityHistoryPage } from '../types/entity-history.types'
 import type { PaginatedResult } from '../types/pagination.types'
 
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`)
+}
+
 /** Contrato de persistência usado pelos casos de uso e testes isolados do service. */
 export interface VehiclesRepositoryContract {
   withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T>
@@ -64,8 +68,8 @@ export class VehiclesRepository implements VehiclesRepositoryContract {
       filters.category ?? null,
       filters.operationType ?? null,
       filters.view ?? 'all',
-      filters.search ? `${filters.search.replace(/[\\%_]/g, (character) => `\\${character}`)}%` : null,
-      filters.vehicleType?.trim() || null,
+      filters.search ? `${escapeLikePattern(filters.search)}%` : null,
+      filters.vehicleType?.trim() ? `%${escapeLikePattern(filters.vehicleType.trim())}%` : null,
     ]
     const result = await this.pool.query<Vehicle>(
       `SELECT id::text AS id,
@@ -96,7 +100,7 @@ export class VehiclesRepository implements VehiclesRepositoryContract {
           AND ($4::text = 'all' OR ($4::text = 'operational' AND status <> 'INACTIVE')
                OR ($4::text = 'archived' AND status = 'INACTIVE'))
           AND ($5::text IS NULL OR license_plate ILIKE $5 ESCAPE '\\')
-          AND ($6::text IS NULL OR strpos(lower(vehicle_type), lower($6)) > 0)
+          AND ($6::text IS NULL OR vehicle_type ILIKE $6 ESCAPE '\\')
         ORDER BY license_plate ASC, id ASC`,
       values,
     )
@@ -110,8 +114,8 @@ export class VehiclesRepository implements VehiclesRepositoryContract {
       filters.category ?? null,
       filters.operationType ?? null,
       filters.view ?? 'operational',
-      filters.search ? `${filters.search.replace(/[\\%_]/g, (character) => `\\${character}`)}%` : null,
-      filters.vehicleType?.trim() || null,
+      filters.search ? `${escapeLikePattern(filters.search)}%` : null,
+      filters.vehicleType?.trim() ? `%${escapeLikePattern(filters.vehicleType.trim())}%` : null,
     ]
     const where = `WHERE ($1::text IS NULL OR status = $1)
           AND ($1::text IS DISTINCT FROM 'AVAILABLE' OR NOT EXISTS (
@@ -124,7 +128,7 @@ export class VehiclesRepository implements VehiclesRepositoryContract {
           AND ($4::text = 'all' OR ($4::text = 'operational' AND status <> 'INACTIVE')
                OR ($4::text = 'archived' AND status = 'INACTIVE'))
           AND ($5::text IS NULL OR license_plate ILIKE $5 ESCAPE '\\')
-          AND ($6::text IS NULL OR strpos(lower(vehicle_type), lower($6)) > 0)`
+          AND ($6::text IS NULL OR vehicle_type ILIKE $6 ESCAPE '\\')`
     const [count, result] = await Promise.all([
       this.pool.query<{ total: string }>(`SELECT count(*)::text AS total FROM fleet.vehicles ${where}`, values),
       this.pool.query<Vehicle>(
