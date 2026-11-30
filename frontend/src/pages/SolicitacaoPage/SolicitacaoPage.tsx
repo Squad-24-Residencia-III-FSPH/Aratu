@@ -12,7 +12,7 @@ import {
   Typography,
   useMediaQuery,
 } from '@mui/material'
-import { resolveProfile } from '../../auth/profiles'
+import { hasAnyPermission, hasPermission } from '../../auth/access'
 import { useSessionDraft } from '../../auth/sessionDrafts'
 import { useAuth } from '../../auth/useAuth'
 import { accessibleControls } from '../../components/ui/accessibleControls'
@@ -110,8 +110,9 @@ export default function SolicitacaoPage() {
 
 function SolicitacaoContent() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = profile === 'SOLICITANTE'
+  const allowed = hasAnyPermission(session, ['requests:create', 'requests:read:own'])
+  const canCreate = hasPermission(session, 'requests:create')
+  const canResubmit = hasPermission(session, 'requests:resubmit:own')
   const isCompactView = useMediaQuery('(max-width:899.95px)')
   const location = useLocation()
   const navigate = useNavigate()
@@ -158,7 +159,7 @@ function SolicitacaoContent() {
   )
   const draftFilters = draftOverride?.urlKey === urlFiltersKey ? draftOverride.values : urlFilters
   const dateRangeErrors = draftOverride?.urlKey === urlFiltersKey ? draftOverride.errors : {}
-  const newDialogOpen = newDialogLocalOpen || (allowed && (urlState.openNewRequested || routeRequestsNewForm))
+  const newDialogOpen = canCreate && (newDialogLocalOpen || urlState.openNewRequested || routeRequestsNewForm)
 
   const clearRouteAction = useCallback(() => {
     if (routeRequestsNewForm) {
@@ -332,7 +333,6 @@ function SolicitacaoContent() {
     if (pendingDetail) {
       pendingResubmitDetailRef.current = null
       setNewFormDraft({
-        serviceId: pendingDetail.serviceId,
         requestedDate: pendingDetail.requestedDate,
         requestedTime: pendingDetail.requestedTime,
         origin: pendingDetail.origin,
@@ -416,7 +416,7 @@ function SolicitacaoContent() {
         title="Minhas Solicitações"
         breadcrumbs={['Início', 'Minhas Solicitações']}
         description="Acompanhe os seus pedidos de transporte institucional, crie novas solicitações ou corrija devoluções."
-        actions={(
+        actions={canCreate && (
           <Button
             ref={newButtonRef}
             variant="contained"
@@ -551,7 +551,7 @@ function SolicitacaoContent() {
                   {rows.map((request) => (
                     <Box component="li" key={request.id}>
                       <EntityCard>
-                        <EntityCard.Header title={`Solicitação #${request.id} · ${request.serviceName}`}>
+                        <EntityCard.Header title={`Solicitação #${request.id} · ${request.serviceName ?? 'A definir no agendamento'}`}>
                           <EntityCard.Status>
                             <StatusChip
                               label={REQUEST_STATUS_LABELS[request.status]}
@@ -699,7 +699,7 @@ function SolicitacaoContent() {
         api={api}
         onClose={() => setSelectedRequest(null)}
         onExited={handleDetailDialogExited}
-        onResubmit={handleStartResubmit}
+        {...(canResubmit ? { onResubmit: handleStartResubmit } : {})}
       />
     </Box>
   )

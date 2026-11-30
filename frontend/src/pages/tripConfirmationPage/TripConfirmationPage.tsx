@@ -7,7 +7,7 @@ import CheckIcon from '@mui/icons-material/Check'
 import FlagOutlinedIcon from '@mui/icons-material/FlagOutlined'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import { useAuth } from '../../auth/useAuth'
-import { resolveProfile } from '../../auth/profiles'
+import { hasAnyPermission, hasPermission } from '../../auth/access'
 import { useTripConfirmations } from '../../hooks/useTripConfirmations'
 import type { TripConfirmationQueueItem, TripConfirmationQueueStatus } from '../../hooks/useTripConfirmations'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -84,15 +84,8 @@ function DetailValue({ label, value }: { label: string; value: string }) {
 
 const BASE_COLUMNS: readonly DataTableColumn<TripConfirmationQueueItem>[] = [
   {
-    key: 'request', header: 'Solicitação',
-    render: (trip) => (
-      <Stack spacing={0.25} sx={{ minWidth: 140 }}>
-        <Typography sx={{ fontWeight: 600 }}>#{trip.requestId}</Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-          {trip.origin} → {trip.destination}
-        </Typography>
-      </Stack>
-    ),
+    key: 'request', header: 'Origem', width: 200,
+    render: (trip) => <Stack spacing={0.25}><Typography sx={{ fontWeight: 600 }}>{trip.requestId === null ? 'Criada pelo gestor' : `Solicitação #${trip.requestId}`}</Typography><Typography variant="body2" color="text.secondary">{trip.origin} → {trip.destination}</Typography></Stack>,
   },
   { key: 'vehicle', header: 'Veículo', render: (trip) => trip.vehicleLicensePlate },
   { key: 'driver', header: 'Motorista', render: (trip) => trip.driverName },
@@ -122,9 +115,8 @@ interface AnnouncedResult {
 /** Permite ao Gestor conferir viagens finalizadas (`FINISHED`) e consultar recibos de confirmadas (`CONFIRMED`). */
 export default function TripConfirmationPage() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = profile === 'GESTOR' || profile === 'ADMINISTRADOR'
-  const canOperate = profile === 'GESTOR'
+  const allowed = hasAnyPermission(session, ['trips:read:all', 'trips:confirm'])
+  const canOperate = hasPermission(session, 'trips:confirm')
   const [viewMode, setViewMode] = useState<TripConfirmationQueueStatus>('FINISHED')
   const [from, setFrom] = useSessionDraft('trip-confirmation:from', '')
   const [to, setTo] = useSessionDraft('trip-confirmation:to', '')
@@ -281,8 +273,7 @@ export default function TripConfirmationPage() {
   return (
     <Box sx={{ maxWidth: '100%', minWidth: 0 }}>
       <PageHeader
-        title="Confirmar viagens"
-        breadcrumbs={['Início', 'Conferência']}
+        title="Conferência"
         description="Confira os registros das viagens finalizadas antes de confirmar a conclusão."
       />
 
@@ -493,7 +484,7 @@ export default function TripConfirmationPage() {
                   <Box sx={{ minWidth: 0 }}>
                     <Typography variant="body2" color="text.secondary">Solicitação</Typography>
                     <Typography variant="h6" sx={{ overflowWrap: 'anywhere' }}>
-                      #{selectedTrip.requestId} · {selectedTrip.origin} → {selectedTrip.destination}
+                      {selectedTrip.requestId === null ? 'Criada pelo gestor' : '#' + selectedTrip.requestId} · {selectedTrip.origin} → {selectedTrip.destination}
                     </Typography>
                   </Box>
                   <TripQueueStatusChip status={selectedTrip.status} />

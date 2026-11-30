@@ -70,7 +70,7 @@ export function buildRequestAnalysisSearchParams(draft: RequestAnalysisFilterDra
 /** Converte o rascunho validado para filtros enviados ao endpoint `GET /requests` em fila pendente. */
 export function toPendingRequestApiFilters(draft: RequestAnalysisFilterDraft): RequestListFilters {
   return {
-    status: 'PENDING',
+    statuses: ['PENDING', 'APPROVED'],
     page: 1,
     pageSize: 20,
     ...(draft.from.trim() ? { from: draft.from.trim() } : {}),

@@ -29,6 +29,8 @@ interface MaintenanceDetailDialogProps {
   onSaved: (order: MaintenanceOrder) => void
   onReload: () => void
   onInspectOrder?: (orderId: string) => void
+  canUpdate: boolean
+  canClose: boolean
 }
 
 function focusCloseItemInput(
@@ -56,6 +58,8 @@ export default function MaintenanceDetailDialog({
   onEdit,
   onSaved,
   onReload,
+  canUpdate,
+  canClose,
   onInspectOrder,
 }: MaintenanceDetailDialogProps) {
   const id = useId()
@@ -294,8 +298,8 @@ export default function MaintenanceDetailDialog({
           <Button onClick={onClose} color="inherit" disabled={busy}>Fechar</Button>
           {isActiveOrder(order) && !closing && (
             <>
-              <Button variant="outlined" onClick={onEdit}>Editar orçamento / ordem</Button>
-              <Button variant="contained" onClick={() => setClosing(true)}>Encerrar manutenção</Button>
+              {canUpdate && <Button variant="outlined" onClick={onEdit}>Editar orçamento / ordem</Button>}
+              {canClose && <Button variant="contained" onClick={() => setClosing(true)}>Encerrar manutenção</Button>}
             </>
           )}
           {closing && (

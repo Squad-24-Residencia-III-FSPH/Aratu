@@ -39,6 +39,7 @@ interface SubmitAlertState {
 
 export interface ServiceFormDialogProps {
   api: ApiRequest
+  canLink: boolean
   vehicles: readonly Vehicle[]
   vehiclesLoadError: string | null
   onRetryVehicles: () => void
@@ -56,6 +57,7 @@ export interface ServiceFormDialogProps {
  */
 export default function ServiceFormDialog({
   api,
+  canLink,
   vehicles,
   vehiclesLoadError,
   onRetryVehicles,
@@ -118,7 +120,7 @@ export default function ServiceFormDialog({
     || name.trim() !== persistedService.name
     || description.trim() !== (persistedService.description ?? '')
 
-  const vehicleIdsChanged = linksReady && (
+  const vehicleIdsChanged = canLink && linksReady && (
     persistedService === null
       ? selectedVehicleIds.length > 0
       : !sameIds(selectedVehicleIds, persistedVehicleIds)
@@ -555,7 +557,7 @@ export default function ServiceFormDialog({
           </Alert>
         )}
 
-        {linksError ? (
+        {canLink && (linksError ? (
           <Alert
             severity="warning"
             role="alert"
@@ -585,7 +587,7 @@ export default function ServiceFormDialog({
             helperText="Selecione os veículos ativos que podem atender ao serviço. Veículos inativos ficam indisponíveis para nova seleção."
             containerRef={vehiclesContainerRef}
           />
-        )}
+        ))}
 
         <FormField
           label="Justificativa"

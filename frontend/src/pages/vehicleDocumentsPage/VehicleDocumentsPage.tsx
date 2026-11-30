@@ -6,7 +6,7 @@ import BlockOutlined from '@mui/icons-material/BlockOutlined'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined'
 import { Alert, Box, Button, Card, CardActions, CardContent, Paper, Stack, Typography, useMediaQuery, useTheme } from '@mui/material'
-import { resolveProfile } from '../../auth/profiles.ts'
+import { hasPermission } from '../../auth/access.ts'
 import { useAuth } from '../../auth/useAuth.ts'
 import { accessibleControls } from '../../components/ui/accessibleControls.ts'
 import DataTable from '../../components/ui/DataTable.tsx'
@@ -18,7 +18,6 @@ import StateFeedback from '../../components/ui/StateFeedback.tsx'
 import StatusChip from '../../components/ui/StatusChip.tsx'
 import { useVehicleDocuments } from '../../hooks/useVehicleDocuments.ts'
 import {
-  canManageVehicleDocuments,
   formatDaysUntilExpiration,
   parseAlertDaysInput,
   VEHICLE_DOCUMENT_STATUS_LABELS,
@@ -146,8 +145,10 @@ const LIST_COLUMNS = buildDocumentColumns(true)
  */
 export function VehicleDocumentsPage() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = canManageVehicleDocuments(profile)
+  const allowed = hasPermission(session, 'vehicle-documents:read')
+  const canCreate = hasPermission(session, 'vehicle-documents:create')
+  const canUpdate = hasPermission(session, 'vehicle-documents:update')
+  const canAnnul = hasPermission(session, 'vehicle-documents:annul')
   const theme = useTheme()
   const smallScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
@@ -292,7 +293,7 @@ export function VehicleDocumentsPage() {
         titleVariant="h4"
         breadcrumbs={['Início', 'Documentos de Veículos']}
         description="Gerencie CRLV, licenciamento, IPVA, seguro e contratos da frota com controle de vencimentos e histórico de renovações."
-        actions={!accessDenied
+        actions={canCreate && !accessDenied
           ? (
               <Button
                 variant="contained"
@@ -692,7 +693,7 @@ export function VehicleDocumentsPage() {
                             >
                               Ver detalhes
                             </Button>
-                            {canRenewOrAnnul && (
+                            {canCreate && canRenewOrAnnul && (
                               <Button
                                 onClick={() => setFormDialog({ mode: 'renew', document })}
                                 aria-label={`Renovar documento ${labelTarget}`}
@@ -702,7 +703,7 @@ export function VehicleDocumentsPage() {
                                 Renovar
                               </Button>
                             )}
-                            {!document.isAnnulled && (
+                            {canUpdate && !document.isAnnulled && (
                               <Button
                                 onClick={() => setFormDialog({ mode: 'edit', document })}
                                 aria-label={`Corrigir documento ${labelTarget}`}
@@ -712,7 +713,7 @@ export function VehicleDocumentsPage() {
                                 Corrigir
                               </Button>
                             )}
-                            {canRenewOrAnnul && (
+                            {canAnnul && canRenewOrAnnul && (
                               <Button
                                 color="error"
                                 onClick={() => setAnnulTarget(document)}
@@ -750,7 +751,7 @@ export function VehicleDocumentsPage() {
                           >
                             Ver detalhes
                           </Button>
-                          {!document.isAnnulled && (
+                          {canUpdate && !document.isAnnulled && (
                             <Button
                               size="small"
                               onClick={() => setFormDialog({ mode: 'edit', document })}
@@ -760,7 +761,7 @@ export function VehicleDocumentsPage() {
                               Corrigir
                             </Button>
                           )}
-                          {canRenewOrAnnul && (
+                          {canCreate && canRenewOrAnnul && (
                             <Button
                               size="small"
                               onClick={() => setFormDialog({ mode: 'renew', document })}
@@ -770,7 +771,7 @@ export function VehicleDocumentsPage() {
                               Renovar
                             </Button>
                           )}
-                          {canRenewOrAnnul && (
+                          {canAnnul && canRenewOrAnnul && (
                             <Button
                               size="small"
                               color="error"
@@ -819,6 +820,9 @@ export function VehicleDocumentsPage() {
 
       {state.selection && !formDialog && !annulTarget && (
         <VehicleDocumentDetailDialog
+          canCreate={canCreate}
+          canUpdate={canUpdate}
+          canAnnul={canAnnul}
           selection={state.selection}
           canWrite={allowed}
           referenceDate={referenceDate}

@@ -661,7 +661,6 @@ export default function DashboardPage() {
   return (
     <Box sx={{ maxWidth: 1400, mx: 'auto', minWidth: 0, ...DASHBOARD_CONTROLS_SX }}>
       <PageHeader
-        breadcrumbs={['Início', 'Dashboard']}
         title="Dashboard"
         titleVariant="h4"
         description="Situação atual da frota e indicadores operacionais por período."

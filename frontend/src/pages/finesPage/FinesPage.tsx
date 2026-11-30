@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button, Card, CardActions, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Typography, useMediaQuery, useTheme } from '@mui/material'
-import { resolveProfile } from '../../auth/profiles.ts'
+import { hasPermission } from '../../auth/access.ts'
 import { useAuth } from '../../auth/useAuth.ts'
 import DataTable from '../../components/ui/DataTable.tsx'
 import type { DataTableColumn } from '../../components/ui/DataTable.tsx'
@@ -12,7 +12,6 @@ import StatusChip from '../../components/ui/StatusChip.tsx'
 import { accessibleControls } from '../../components/ui/accessibleControls.ts'
 import { useFines } from '../../hooks/useFines.ts'
 import {
-  canManageFines,
   FINE_STATUS_LABELS,
   FINE_STATUS_TONES,
   FINE_STATUSES,
@@ -100,8 +99,10 @@ const COLUMNS: readonly DataTableColumn<Fine>[] = [
 /** Tela principal de gestão de multas e infrações (FROTA-74). */
 export function FinesPage() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = canManageFines(profile)
+  const allowed = hasPermission(session, 'fines:read')
+  const canCreate = hasPermission(session, 'fines:create')
+  const canUpdate = hasPermission(session, 'fines:update')
+  const canChangeStatus = hasPermission(session, 'fines:status:change')
   const theme = useTheme()
   const smallScreen = useMediaQuery(theme.breakpoints.down('sm'))
 
@@ -240,7 +241,7 @@ export function FinesPage() {
         title="Multas e Infrações"
         breadcrumbs={['Início', 'Controle', 'Multas e Infrações']}
         description="Registre infrações da frota, confirme vínculos com viagens e acompanhe recursos, pagamentos e trilha histórica."
-        actions={allowed ? (
+        actions={canCreate ? (
           <Button
             type="button"
             variant="contained"
@@ -477,6 +478,8 @@ export function FinesPage() {
           {state.selection && !formState && !statusDialog && (
             state.selection.fine ? (
               <FineDetailDialog
+                canUpdate={canUpdate}
+                canChangeStatus={canChangeStatus}
                 fine={state.selection.fine}
                 loading={state.selection.loading}
                 error={state.selection.error}

@@ -43,14 +43,13 @@ export interface RequestsRepositoryContract {
   withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T>
   findActorSnapshot(id: string, client: PoolClient): Promise<RequestActorSnapshot | null>
   findActiveServiceForUpdate(id: string, client: PoolClient): Promise<RequestServiceSnapshot | null>
-  create(input: CreateRequestInput, actor: RequestActorSnapshot, service: RequestServiceSnapshot, client: PoolClient): Promise<TripRequest>
+  create(input: CreateRequestInput, actor: RequestActorSnapshot, service: RequestServiceSnapshot | null, client: PoolClient): Promise<TripRequest>
   findByIdForUpdate(id: string, client: PoolClient): Promise<TripRequest | null>
   resubmit(
     id: string,
     expectedRevision: number,
     input: CreateRequestInput,
     actor: RequestActorSnapshot,
-    service: RequestServiceSnapshot,
     client: PoolClient,
   ): Promise<TripRequest | null>
   createEvent(input: CreateRequestEventInput, client: PoolClient): Promise<void>
@@ -61,18 +60,19 @@ export interface RequestsRepositoryContract {
 
 const LIST_CONDITIONS = `
  WHERE ($1::text IS NULL OR r.status = $1)
-   AND ($2::date IS NULL OR r.requested_date >= $2::date)
-   AND ($3::date IS NULL OR r.requested_date <= $3::date)
-   AND ($4::bigint IS NULL OR r.requester_id = $4::bigint)
-   AND ($5::text IS NULL OR u.name ILIKE '%' || $5 || '%')
-   AND ($6::text IS NULL OR s.name ILIKE '%' || $6 || '%')`
+   AND ($2::text[] IS NULL OR r.status = ANY($2::text[]))
+   AND ($3::date IS NULL OR r.requested_date >= $3::date)
+   AND ($4::date IS NULL OR r.requested_date <= $4::date)
+   AND ($5::bigint IS NULL OR r.requester_id = $5::bigint)
+   AND ($6::text IS NULL OR u.name ILIKE '%' || $6 || '%')
+   AND ($7::text IS NULL OR COALESCE(r.service_snapshot->>'name', s.name) ILIKE '%' || $7 || '%')`
 
 const LIST_DATA_SQL = `
 SELECT r.id::text AS id,
        r.requester_id::text AS "requesterId",
        u.name AS "requesterName",
        r.service_id::text AS "serviceId",
-       s.name AS "serviceName",
+       COALESCE(r.service_snapshot->>'name', s.name) AS "serviceName",
        to_char(r.requested_date, 'YYYY-MM-DD') AS "requestedDate",
        to_char(r.requested_time, 'HH24:MI') AS "requestedTime",
        r.origin,
@@ -87,16 +87,16 @@ SELECT r.id::text AS id,
        r.updated_at AS "updatedAt"
   FROM trip.requests r
   JOIN auth.users u ON u.id = r.requester_id
-  JOIN fleet.services s ON s.id = r.service_id
+  LEFT JOIN fleet.services s ON s.id = r.service_id
 ${LIST_CONDITIONS}
  ORDER BY r.requested_date DESC, r.requested_time DESC, r.id DESC
- LIMIT $7 OFFSET $8`
+ LIMIT $8 OFFSET $9`
 
 const LIST_COUNT_SQL = `
 SELECT COUNT(*)::text AS total
   FROM trip.requests r
   JOIN auth.users u ON u.id = r.requester_id
-  JOIN fleet.services s ON s.id = r.service_id
+  LEFT JOIN fleet.services s ON s.id = r.service_id
 ${LIST_CONDITIONS}`
 
 const DETAIL_SQL = `
@@ -105,7 +105,7 @@ SELECT r.id::text AS id,
        u.name AS "requesterName",
        NULLIF(btrim(r.requester_snapshot ->> 'sector'), '') AS "requesterSector",
        r.service_id::text AS "serviceId",
-       s.name AS "serviceName",
+       COALESCE(r.service_snapshot->>'name', s.name) AS "serviceName",
        to_char(r.requested_date, 'YYYY-MM-DD') AS "requestedDate",
        to_char(r.requested_time, 'HH24:MI') AS "requestedTime",
        r.origin,
@@ -134,7 +134,7 @@ SELECT r.id::text AS id,
        COALESCE(NULLIF(t.driver_snapshot ->> 'name', ''), d.name) AS "driverName"
   FROM trip.requests r
   JOIN auth.users u ON u.id = r.requester_id
-  JOIN fleet.services s ON s.id = r.service_id
+  LEFT JOIN fleet.services s ON s.id = r.service_id
   LEFT JOIN auth.users du ON du.id = r.decided_by
   LEFT JOIN trip.trips t ON t.request_id = r.id
   LEFT JOIN fleet.vehicles v ON v.id = t.vehicle_id
@@ -233,7 +233,7 @@ export class RequestsRepository implements RequestsRepositoryContract {
   async create(
     input: CreateRequestInput,
     actor: RequestActorSnapshot,
-    service: RequestServiceSnapshot,
+    service: RequestServiceSnapshot | null,
     client: PoolClient,
   ): Promise<TripRequest> {
     const actorSnapshot: RequestActorSnapshot = {
@@ -258,7 +258,7 @@ export class RequestsRepository implements RequestsRepositoryContract {
       [actor.id, input.serviceId, input.requestedDate, input.requestedTime,
         input.origin, input.destination, input.purpose, input.passengers,
         input.specialRequirements, input.notes, INITIAL_REQUEST_STATUS,
-        JSON.stringify(actorSnapshot), JSON.stringify(service)],
+        JSON.stringify(actorSnapshot), service ? JSON.stringify(service) : null],
     )
     const request = result.rows[0]
     if (!request) throw new Error('A solicitação não foi retornada após a gravação.')
@@ -290,7 +290,6 @@ export class RequestsRepository implements RequestsRepositoryContract {
     expectedRevision: number,
     input: CreateRequestInput,
     actor: RequestActorSnapshot,
-    service: RequestServiceSnapshot,
     client: PoolClient,
   ): Promise<TripRequest | null> {
     const actorSnapshot: RequestActorSnapshot = {
@@ -302,27 +301,22 @@ export class RequestsRepository implements RequestsRepositoryContract {
     }
     const result = await client.query<TripRequest>(
       `UPDATE trip.requests
-          SET service_id = $1,
-              requested_date = $2,
-              requested_time = $3,
-              origin = $4,
-              destination = $5,
-              purpose = $6,
-              passengers = $7,
-              special_requirements = $8,
-              notes = $9,
-              status = $10,
+          SET requested_date = $1,
+              requested_time = $2,
+              origin = $3,
+              destination = $4,
+              purpose = $5,
+              passengers = $6,
+              special_requirements = $7,
+              notes = $8,
+              status = 'PENDING',
               decided_by = NULL,
               decided_at = NULL,
               decision_reason = NULL,
-              requester_snapshot = $11::jsonb,
-              service_snapshot = $12::jsonb,
+              requester_snapshot = $9::jsonb,
               revision = revision + 1,
               updated_at = clock_timestamp()
-        WHERE id = $13
-          AND requester_id = $14
-          AND status = 'RETURNED'
-          AND revision = $15
+        WHERE id = $10 AND requester_id = $11 AND status = 'RETURNED' AND revision = $12
         RETURNING id::text AS id, requester_id::text AS "requesterId", service_id::text AS "serviceId",
                   to_char(requested_date, 'YYYY-MM-DD') AS "requestedDate",
                   to_char(requested_time, 'HH24:MI') AS "requestedTime",
@@ -330,11 +324,9 @@ export class RequestsRepository implements RequestsRepositoryContract {
                   special_requirements AS "specialRequirements", notes, status, revision,
                   NULLIF(btrim(requester_snapshot ->> 'sector'), '') AS "requesterSector",
                   requester_snapshot AS "requesterSnapshot", service_snapshot AS "serviceSnapshot"`,
-      [
-        input.serviceId, input.requestedDate, input.requestedTime, input.origin, input.destination,
-        input.purpose, input.passengers, input.specialRequirements, input.notes, INITIAL_REQUEST_STATUS,
-        JSON.stringify(actorSnapshot), JSON.stringify(service), id, actor.id, expectedRevision,
-      ],
+      [input.requestedDate, input.requestedTime, input.origin, input.destination, input.purpose,
+        input.passengers, input.specialRequirements, input.notes, JSON.stringify(actorSnapshot),
+        id, actor.id, expectedRevision],
     )
     return result.rows[0] ?? null
   }
@@ -392,6 +384,7 @@ export class RequestsRepository implements RequestsRepositoryContract {
     const offset = (page - 1) * pageSize
     const filterValues = [
       filters.status ?? null,
+      filters.statuses?.length ? filters.statuses : null,
       filters.from ?? null,
       filters.to ?? null,
       filters.requesterId ?? null,

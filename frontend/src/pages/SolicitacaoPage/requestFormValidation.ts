@@ -10,7 +10,6 @@ import { formatCalendarDate, formatDateTime, OPERATIONAL_TIME_ZONE } from '../..
 
 /** Campos editáveis no formulário de criação e reenvio de solicitação. */
 export interface RequestFormValues {
-  serviceId: string
   requestedDate: string
   requestedTime: string
   origin: string
@@ -32,7 +31,6 @@ export interface ResubmitTarget {
 }
 
 export const REQUEST_FORM_FIELD_ORDER: readonly RequestFormField[] = [
-  'serviceId',
   'requestedDate',
   'requestedTime',
   'origin',
@@ -46,7 +44,6 @@ export const REQUEST_FORM_FIELD_ORDER: readonly RequestFormField[] = [
 export type RequestFormErrors = Partial<Record<RequestFormField, string>>
 
 export const EMPTY_REQUEST_FORM: RequestFormValues = {
-  serviceId: '',
   requestedDate: '',
   requestedTime: '',
   origin: '',
@@ -98,7 +95,6 @@ export type ResubmitFormValidationResult =
 /** Valida no cliente os campos do formulário de solicitação antes de enviar à API. */
 export function validateRequestForm(values: RequestFormValues, now: Date = new Date()): RequestFormValidationResult {
   const errors: RequestFormErrors = {}
-  const serviceId = values.serviceId.trim()
   const requestedDate = values.requestedDate.trim()
   const requestedTime = values.requestedTime.trim()
   const origin = values.origin.trim()
@@ -108,11 +104,6 @@ export function validateRequestForm(values: RequestFormValues, now: Date = new D
   const specialRequirements = (values.specialRequirements ?? '').trim()
   const notes = values.notes.trim()
 
-  if (!serviceId) {
-    errors.serviceId = 'Selecione o tipo de serviço.'
-  } else if (!POSITIVE_ID_PATTERN.test(serviceId)) {
-    errors.serviceId = 'Selecione um tipo de serviço válido.'
-  }
 
   const dateValid = isValidCalendarDate(requestedDate)
   if (!requestedDate) {
@@ -161,7 +152,6 @@ export function validateRequestForm(values: RequestFormValues, now: Date = new D
   return {
     ok: true,
     payload: {
-      serviceId,
       requestedDate,
       requestedTime,
       origin,
@@ -227,7 +217,6 @@ export function mapServerErrorToField(
   now: Date = new Date(),
 ): RequestFormAnyField | null {
   const normalized = message.trim().toLocaleLowerCase('pt-BR')
-  if (normalized.includes('serviceid') || normalized.includes('tipo de serviço')) return 'serviceId'
   if (normalized.includes('requesteddate')) return 'requestedDate'
   if (normalized.includes('requestedtime')) return 'requestedTime'
   if (normalized.includes('passado')) {

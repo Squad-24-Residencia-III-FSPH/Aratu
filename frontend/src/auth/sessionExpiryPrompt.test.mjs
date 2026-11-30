@@ -82,7 +82,8 @@ test('aviso acessível aparece antes da expiração (incluindo a 1 minuto), vali
   const session = sessionWithId('SOLICITANTE', 101, 60)
   window.localStorage.setItem(KEY, JSON.stringify(session))
   let fetchCalls = 0
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/auth/me')) return Response.json({ id: '101', nome: session.nome, perfil: session.perfil })
     fetchCalls++
     return Response.json({})
   }

@@ -39,6 +39,9 @@ export interface VehicleDocumentDetailDialogProps {
   onClose: () => void
   onRetry: () => void
   onSelectDocument: (id: string) => void
+  canCreate: boolean
+  canUpdate: boolean
+  canAnnul: boolean
   onEdit: (document: VehicleDocument) => void
   onRenew: (document: VehicleDocument) => void
   onAnnul: (document: VehicleDocument) => void
@@ -79,6 +82,9 @@ export default function VehicleDocumentDetailDialog({
   onClose,
   onRetry,
   onSelectDocument,
+  canCreate,
+  canUpdate,
+  canAnnul,
   onEdit,
   onRenew,
   onAnnul,
@@ -301,6 +307,7 @@ export default function VehicleDocumentDetailDialog({
           <Button
             color="error"
             variant="outlined"
+            disabled={!canAnnul}
             onClick={() => onAnnul(detail)}
             sx={{ minHeight: 44 }}
           >
@@ -310,6 +317,7 @@ export default function VehicleDocumentDetailDialog({
         {canEdit && detail && (
           <Button
             variant="outlined"
+            disabled={!canUpdate}
             onClick={() => onEdit(detail)}
             sx={{ minHeight: 44 }}
           >
@@ -319,6 +327,7 @@ export default function VehicleDocumentDetailDialog({
         {canRenewOrAnnul && detail && (
           <Button
             variant="contained"
+            disabled={!canCreate}
             onClick={() => onRenew(detail)}
             sx={{ minHeight: 44 }}
           >

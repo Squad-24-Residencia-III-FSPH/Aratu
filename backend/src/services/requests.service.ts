@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg'
 import type { AuditLogger } from '../types/audit.types'
 import type { RequestsRepositoryContract } from '../repositories/requests.repository'
 import { INITIAL_REQUEST_STATUS, REQUEST_STATUSES, RequestServiceError } from '../types/request.types'
+import { LEGACY_ROLE_PERMISSIONS } from '../types/permission.types'
 import type {
   CreateRequestBody,
   CreateRequestInput,
@@ -81,7 +82,7 @@ function assertDateIsNotPast(requestedDate: string, requestedTime: string): void
 function parsePassengers(value: unknown): number {
   if (value === undefined || value === null || value === '') return 1
   if (typeof value === 'number') {
-    if (Number.isInteger(value) && value >= 1) return value
+    if (Number.isSafeInteger(value) && value >= 1) return value
     throw new RequestServiceError(400, 'passengers deve ser um número inteiro maior ou igual a 1.')
   }
   if (typeof value === 'string') {
@@ -109,7 +110,7 @@ function parseNotes(value: unknown): string | null {
 }
 
 function parseExpectedRevision(value: unknown): number {
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 1) return value
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= 1) return value
   if (typeof value === 'string' && ID_PATTERN.test(value.trim())) {
     const parsed = Number(value.trim())
     if (Number.isSafeInteger(parsed) && parsed >= 1) return parsed
@@ -134,14 +135,12 @@ function parseResubmitReason(value: unknown): string {
 function validateInput(body: CreateRequestBody): CreateRequestInput {
   const requestedDate = requiredText(body.requestedDate, 'requestedDate')
   const requestedTime = requiredText(body.requestedTime, 'requestedTime')
-  const serviceId = requiredText(body.serviceId, 'serviceId')
   if (!isValidCalendarDate(requestedDate)) throw new RequestServiceError(400, 'requestedDate deve usar uma data válida no formato YYYY-MM-DD.')
   if (!TIME_PATTERN.test(requestedTime)) throw new RequestServiceError(400, 'requestedTime deve usar o formato HH:mm.')
-  if (!ID_PATTERN.test(serviceId)) throw new RequestServiceError(400, 'serviceId deve ser um identificador positivo.')
   return {
     requestedDate,
     requestedTime,
-    serviceId,
+    serviceId: null,
     origin: requiredText(body.origin, 'origin'),
     destination: requiredText(body.destination, 'destination'),
     purpose: requiredText(body.purpose, 'purpose'),
@@ -190,10 +189,10 @@ export class RequestsService {
   ) {}
 
   /**
-   * Registra uma solicitação futura para um serviço ativo e grava estado, evento e auditoria juntos.
+   * Registra uma necessidade de transporte sem classificar o serviço antes da decisão do Gestor.
    * O estado e a autoria sempre vêm do domínio e da sessão validada, nunca de campos forjados no corpo.
    *
-   * @throws {RequestServiceError} 400 para entrada ou serviço inválidos, 401 para conta indisponível e 422 para data passada.
+   * @throws {RequestServiceError} 400 para entrada inválida, 401 para conta indisponível e 422 para data passada.
    */
   async createRequest(body: CreateRequestBody, requesterId: string): Promise<Pick<TripRequest, 'id' | 'status'>> {
     const input = validateInput(body)
@@ -202,12 +201,10 @@ export class RequestsService {
     return this.repository.withTransaction(async (client: PoolClient) => {
       const actor = await this.repository.findActorSnapshot(requesterId, client)
       if (!actor) throw new RequestServiceError(401, 'Sua conta não está ativa. Entre novamente ou procure a administração.')
-      const service = await this.repository.findActiveServiceForUpdate(input.serviceId, client)
-      if (!service) throw new RequestServiceError(400, 'Tipo de serviço inexistente ou inativo.')
       assertDateIsNotPast(input.requestedDate, input.requestedTime)
 
       const actorSnapshot = toActorSnapshot(actor)
-      const request = await this.repository.create(input, actorSnapshot, service, client)
+      const request = await this.repository.create(input, actorSnapshot, null, client)
       await this.repository.createEvent({
         requestId: request.id,
         reportedBy: actor.name,
@@ -247,7 +244,7 @@ export class RequestsService {
     if (!ID_PATTERN.test(requesterId)) throw new RequestServiceError(401, 'Usuário autenticado inválido.')
 
     const expectedRevision = parseExpectedRevision(body.expectedRevision)
-    const reason = body.reason !== undefined ? parseResubmitReason(body.reason) : RESUBMISSION_EVENT_REASON
+    const reason = body.reason !== undefined ? parseResubmitReason(body.reason ?? RESUBMISSION_EVENT_REASON) : RESUBMISSION_EVENT_REASON
     const input = validateInput(body)
 
     await this.repository.withTransaction(async (client: PoolClient) => {
@@ -267,8 +264,6 @@ export class RequestsService {
 
       const actor = await this.repository.findActorSnapshot(requesterId, client)
       if (!actor) throw new RequestServiceError(401, 'Sua conta não está ativa. Entre novamente ou procure a administração.')
-      const service = await this.repository.findActiveServiceForUpdate(input.serviceId, client)
-      if (!service) throw new RequestServiceError(400, 'Tipo de serviço inexistente ou inativo.')
       assertDateIsNotPast(input.requestedDate, input.requestedTime)
 
       const actorSnapshot = toActorSnapshot(actor)
@@ -277,7 +272,6 @@ export class RequestsService {
         expectedRevision,
         input,
         actorSnapshot,
-        service,
         client,
       )
       if (!after) {
@@ -334,6 +328,10 @@ export class RequestsService {
     if (filters.status !== undefined && !isRequestStatus(filters.status)) {
       throw new RequestServiceError(400, 'Situação da solicitação inválida.')
     }
+    if (filters.statuses !== undefined
+      && (filters.statuses.length === 0 || filters.statuses.some((status) => !isRequestStatus(status)))) {
+      throw new RequestServiceError(400, 'As situações da solicitação são inválidas.')
+    }
 
     if (filters.from !== undefined && !isValidCalendarDate(filters.from)) {
       throw new RequestServiceError(400, 'Data inicial inválida.')
@@ -364,7 +362,7 @@ export class RequestsService {
       throw new RequestServiceError(400, `O tamanho da página deve estar entre 1 e ${MAX_PAGE_SIZE}.`)
     }
 
-    const requesterId = actor.role === 'SOLICITANTE' ? actor.id : undefined
+    const requesterId = this.requesterScope(actor, 'requests:read:own', 'requests:read:all')
 
     return this.repository.list({
       ...filters,
@@ -393,7 +391,7 @@ export class RequestsService {
       throw new RequestServiceError(400, 'Identificador de solicitação inválido.')
     }
 
-    const requesterId = actor.role === 'SOLICITANTE' ? actor.id : undefined
+    const requesterId = this.requesterScope(actor, 'requests:read:own', 'requests:read:all')
     const request = await this.repository.findById(id, requesterId)
 
     if (!request) {
@@ -414,7 +412,19 @@ export class RequestsService {
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
       throw new RequestServiceError(400, `O tamanho da página deve estar entre 1 e ${MAX_PAGE_SIZE}.`)
     }
-    await this.getRequest(id, actor)
+    if (!ID_PATTERN.test(id)) throw new RequestServiceError(400, 'Identificador de solicitação inválido.')
+    const requesterId = this.requesterScope(actor, 'requests:history:read:own', 'requests:history:read:all')
+    if (!await this.repository.findById(id, requesterId)) {
+      throw new RequestServiceError(404, 'Solicitação não encontrada.')
+    }
     return this.repository.listHistory(id, page, pageSize)
+  }
+
+  /** Resolve escopo próprio/todos pelas permissões efetivas da sessão, sem confiar no código do perfil. */
+  private requesterScope(actor: RequestActor, ownPermission: string, allPermission: string): string | undefined {
+    const grants = actor.permissions ?? LEGACY_ROLE_PERMISSIONS[actor.role] ?? []
+    if (grants.includes(allPermission)) return undefined
+    if (grants.includes(ownPermission)) return actor.id
+    throw new RequestServiceError(403, 'Seu perfil não permite consultar esta solicitação.')
   }
 }

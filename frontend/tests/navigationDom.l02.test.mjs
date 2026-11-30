@@ -98,7 +98,7 @@ function renderSidebar(profile, initialEntries) {
 
 test('Sidebar expõe landmark nav e aria-current="page" apenas na rota ativa', () => {
   mockCompactViewport(false)
-  renderSidebar('GESTOR', ['/vehicle-documents?status=EXPIRING&days=15'])
+  renderSidebar('GESTOR', ['/frota/documentos?status=EXPIRING&days=15'])
 
   const nav = screen.getByRole('navigation', { name: 'Menu principal' })
   const documentsLink = within(nav).getByRole('link', { name: 'Documentos' })
@@ -112,7 +112,7 @@ test('Sidebar destaca Agenda de viagens com query params preservados', () => {
   renderSidebar('GESTOR', ['/viagens/agenda?from=2026-11-24&to=2026-11-24'])
 
   const nav = screen.getByRole('navigation', { name: 'Menu principal' })
-  const agendaLink = within(nav).getByRole('link', { name: 'Agenda de viagens' })
+  const agendaLink = within(nav).getByRole('link', { name: 'Agenda' })
   assert.equal(agendaLink.getAttribute('aria-current'), 'page')
 })
 
@@ -121,10 +121,9 @@ test('Sidebar distingue /solicitacoes/minhas de /solicitacoes/minhas?nova=1 em a
   renderSidebar('SOLICITANTE', ['/solicitacoes/minhas?nova=1'])
 
   const nav = screen.getByRole('navigation', { name: 'Menu principal' })
-  const newRequestLink = within(nav).getByRole('link', { name: 'Nova Solicitação' })
-  const myRequestsLink = within(nav).getByRole('link', { name: 'Minhas Solicitações' })
-  assert.equal(newRequestLink.getAttribute('aria-current'), 'page')
-  assert.equal(myRequestsLink.getAttribute('aria-current'), null)
+  const myRequestsLink = within(nav).getByRole('link', { name: 'Minhas solicitações' })
+  assert.equal(myRequestsLink.getAttribute('aria-current'), 'page')
+  assert.equal(within(nav).queryByRole('link', { name: 'Nova Solicitação' }), null)
 })
 
 test('Em viewport compacto (320/375px), o menu permite revelar todos os rótulos pelo toque e fecha ao acionar', async () => {
@@ -139,9 +138,9 @@ test('Em viewport compacto (320/375px), o menu permite revelar todos os rótulos
 
   const drawerNav = await screen.findByRole('navigation', { name: 'Menu principal' })
   assert.ok(within(drawerNav).getByText('Documentos'))
-  assert.ok(within(drawerNav).getByText('Multas e Infrações'))
-  assert.ok(within(drawerNav).getByText('Solicitações SVO'))
-  assert.ok(within(drawerNav).getByText('CONTROLE'))
+  assert.ok(within(drawerNav).getByText('Multas'))
+  assert.ok(within(drawerNav).getByText('SVO'))
+  assert.ok(within(drawerNav).getByText('FROTA'))
 
   fireEvent.click(within(drawerNav).getByRole('button', { name: 'Recolher menu' }))
   await act(async () => {

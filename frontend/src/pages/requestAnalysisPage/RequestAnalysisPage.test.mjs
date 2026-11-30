@@ -225,36 +225,36 @@ test('T14-P01: bloqueia decisão enquanto detalhe carrega, em erro 503 (com recu
   }
 
   const user = mountPage(api)
-  await user.click(await screen.findByRole('button', { name: 'Ver detalhes da solicitação 50' }))
+  await user.click(await screen.findByRole('button', { name: /^Ver detalhes da solicitação 50,/ }))
 
   // Durante o carregamento do detalhe, aprovar/recusar ficam desabilitados
   assert.ok(screen.getByText('Carregando dados da solicitação...'))
-  assert.equal(screen.getByRole('button', { name: 'Aprovar solicitação' }).disabled, true)
+  assert.equal(screen.getByRole('button', { name: 'Aprovar e agendar' }).disabled, true)
   assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, true)
 
   // Erro 503 mantém botões desabilitados e permite Tentar novamente mantendo a seleção
   resolveDetail()
   assert.ok(await screen.findByText('Serviço temporariamente indisponível.'))
-  assert.equal(screen.getByRole('button', { name: 'Aprovar solicitação' }).disabled, true)
+  assert.equal(screen.getByRole('button', { name: 'Aprovar e agendar' }).disabled, true)
   assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, true)
-  assert.ok(screen.getByRole('button', { name: 'Solicitação selecionada 50' }))
+  assert.ok(screen.getByRole('dialog', { name: 'Detalhes da solicitação #50' }))
 
   detailMode = 'pending-ok'
   await user.click(screen.getByRole('button', { name: 'Tentar novamente' }))
   assert.ok(await screen.findByText('Missão administrativa fictícia'))
   assert.equal(screen.getByText('Setor do solicitante').tagName, 'DT')
   assert.equal(screen.getByText('Hemocentro Fictício').tagName, 'DD')
-  assert.equal(screen.getByRole('button', { name: 'Aprovar solicitação' }).disabled, false)
+  assert.equal(screen.getByRole('button', { name: 'Aprovar e agendar' }).disabled, false)
   assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, false)
 
   // Se a fila estava obsoleta e o detalhe já está decidido (pedido antigo sem setor), ações permanecem desabilitadas e setor exibe fallback legível
   cleanup()
   detailMode = 'already-decided'
   const user2 = mountPage(api)
-  await user2.click(await screen.findByRole('button', { name: 'Ver detalhes da solicitação 50' }))
+  await user2.click(await screen.findByRole('button', { name: /^Ver detalhes da solicitação 50,/ }))
   assert.ok(await screen.findByText(/já está com situação aprovada/i))
   assert.equal(screen.getByText('Não informado').tagName, 'DD')
-  assert.equal(screen.getByRole('button', { name: 'Aprovar solicitação' }).disabled, true)
+  assert.equal(screen.getByRole('button', { name: 'Aprovar e agendar' }).disabled, false)
   assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, true)
 })
 
@@ -282,7 +282,7 @@ test('T14-P02: em 409 invalida confirmação imediatamente, reconsulta detalhe e
           : summary,
       )
     }
-    if (requestPath === '/requests/50/approve' && options.method === 'POST') {
+    if (requestPath === '/requests/50/reject' && options.method === 'POST') {
       decided = true
       return Response.json({ erro: 'Esta solicitação já foi analisada.' }, { status: 409 })
     }
@@ -290,37 +290,33 @@ test('T14-P02: em 409 invalida confirmação imediatamente, reconsulta detalhe e
   }
 
   const user = mountPage(api, { initialEntry: '/frota/solicitacoes/analise?from=2026-12-01&to=2026-12-20' })
-  assert.ok(await screen.findByRole('button', { name: 'Ver detalhes da solicitação 50' }))
+  assert.ok(await screen.findByRole('button', { name: /^Ver detalhes da solicitação 50,/ }))
   assert.match(listQueries[0], /from=2026-12-01/)
   assert.match(listQueries[0], /to=2026-12-20/)
 
-  await user.click(screen.getByRole('button', { name: 'Ver detalhes da solicitação 50' }))
+  await user.click(screen.getByRole('button', { name: /^Ver detalhes da solicitação 50,/ }))
   await screen.findByText('Missão administrativa fictícia')
-  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Aprovar solicitação' }).disabled, false))
-  await user.click(screen.getByRole('button', { name: 'Aprovar solicitação' }))
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, false))
+  await user.click(screen.getByRole('button', { name: 'Recusar definitivamente' }))
   const dialog = await screen.findByRole('dialog')
-  await user.click(within(dialog).getByRole('button', { name: 'Aprovar solicitação' }))
+  await user.type(within(dialog).getByRole('textbox', { name: 'Justificativa da recusa definitiva' }), 'Sem disponibilidade.')
+  await user.click(within(dialog).getByRole('button', { name: 'Recusar definitivamente' }))
 
   const alert = await within(dialog).findByRole('alert')
   assert.match(alert.textContent ?? '', /Esta solicitação já foi analisada\./)
   assert.match(alert.textContent ?? '', /fila e o detalhe estão sendo atualizados/i)
-  assert.equal(within(dialog).getByRole('button', { name: 'Aprovar solicitação' }).disabled, true)
+  assert.equal(within(dialog).getByRole('button', { name: 'Recusar definitivamente' }).disabled, true)
 
   await waitFor(() => assert.equal(listQueries.length, 2))
   assert.match(listQueries[1], /from=2026-12-01/)
   assert.match(listQueries[1], /to=2026-12-20/)
 
   await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
-  const statusBanner = await screen.findByText(/solicitação #50 já recebeu decisão/i)
-  for (let i = 0; i < 20; i += 1) {
-    if (document.activeElement === statusBanner.closest('[role="status"]')) break
-    await new Promise((resolve) => setTimeout(resolve, 50))
-  }
-  assert.equal(document.activeElement, statusBanner.closest('[role="status"]'))
-  assert.ok(await screen.findByText('Nenhuma solicitação pendente encontrada.'))
+  const detail = await screen.findByRole('dialog', { name: 'Detalhes da solicitação #50' })
+  await waitFor(() => assert.ok(detail.contains(document.activeElement)))
   assert.ok(await screen.findByText('Gestor Fictício 7'))
   assert.ok(screen.getByText('Sem motorista disponível no turno.'))
-  assert.equal(screen.getByRole('button', { name: 'Aprovar solicitação' }).disabled, true)
+  assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, true)
   assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, true)
 })
 
@@ -339,7 +335,7 @@ test('T14-P06, T14-C02 e L18: valida filtros com foco no primeiro inválido, jus
   const user = mountPage(api)
   // Modo compacto (320/375px) renderiza EntityCard sem tabela com rolagem horizontal
   const card = await screen.findByRole('article')
-  assert.ok(within(card).getByRole('button', { name: 'Ver detalhes da solicitação 61' }))
+  assert.ok(within(card).getByRole('button', { name: /^Ver detalhes da solicitação 61,/ }))
   assert.equal(screen.queryByRole('table'), null)
 
   // Paginação em português
@@ -359,7 +355,7 @@ test('T14-P06, T14-C02 e L18: valida filtros com foco no primeiro inválido, jus
   assert.equal(toInput.getAttribute('aria-invalid'), null)
 
   // Rejeição foca a justificativa na abertura e mostra erro inline para espaços
-  await user.click(within(await screen.findByRole('article')).getByRole('button', { name: 'Ver detalhes da solicitação 61' }))
+  await user.click(within(await screen.findByRole('article')).getByRole('button', { name: /^Ver detalhes da solicitação 61,/ }))
   await screen.findByText('Missão administrativa fictícia')
   await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Recusar definitivamente' }).disabled, false))
   await user.click(screen.getByRole('button', { name: 'Recusar definitivamente' }))

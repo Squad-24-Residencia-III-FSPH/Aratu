@@ -453,7 +453,7 @@ test('IT-DRV-09: vínculo e desvinculação com conta de usuário', async () => 
   })
   assert.equal(invalidRole.status, 422)
   assert.deepEqual(await invalidRole.json(), {
-    erro: 'A conta vinculada deve existir, estar ativa e ter o perfil MOTORISTA.',
+    erro: 'A conta vinculada deve estar ativa e ter permissão para executar viagens atribuídas.',
   })
 
   const duplicateLink = await api('/drivers', {
@@ -598,7 +598,7 @@ test('IT-DRV-13: atomicidade e rollback em falhas de transação', async () => {
 
   assert.equal(response.status, 401)
   assert.deepEqual(await response.json(), {
-    erro: 'Sua conta não está ativa. Entre novamente ou procure a administração.',
+    erro: 'Sua conta ou perfil não está ativo. Entre novamente ou procure a administração.',
   })
 
   const drivers = await pool.query<{ total: number }>(
@@ -642,10 +642,11 @@ test('IT-DRV-15: GET /drivers/eligible-accounts respeita RBAC, filtro de víncul
   assert.equal(anon.status, 401)
   const forbidden = await api('/drivers/eligible-accounts', { token: solicitante.token })
   assert.equal(forbidden.status, 403)
-  const badDriverId = await api('/drivers/eligible-accounts?driverId=abc', { token: gestor.token })
+  assert.equal((await api('/drivers/eligible-accounts', { token: gestor.token })).status, 403)
+  const badDriverId = await api('/drivers/eligible-accounts?driverId=abc', { token: admin.token })
   assert.equal(badDriverId.status, 400)
 
-  const initialRes = await api('/drivers/eligible-accounts', { token: gestor.token })
+  const initialRes = await api('/drivers/eligible-accounts', { token: admin.token })
   assert.equal(initialRes.status, 200)
   const initialAccounts = (await initialRes.json()) as EligibleDriverAccount[]
   assert.deepEqual(initialAccounts.map((item) => item.id), [motorista.id])
@@ -653,11 +654,11 @@ test('IT-DRV-15: GET /drivers/eligible-accounts respeita RBAC, filtro de víncul
 
   const linked = await createDriver(admin.token, { userId: motorista.id })
 
-  const afterLinkRes = await api('/drivers/eligible-accounts', { token: gestor.token })
+  const afterLinkRes = await api('/drivers/eligible-accounts', { token: admin.token })
   assert.equal(afterLinkRes.status, 200)
   assert.deepEqual(await afterLinkRes.json(), [])
 
-  const editRes = await api(`/drivers/eligible-accounts?driverId=${linked.id}`, { token: gestor.token })
+  const editRes = await api(`/drivers/eligible-accounts?driverId=${linked.id}`, { token: admin.token })
   assert.equal(editRes.status, 200)
   const editAccounts = (await editRes.json()) as EligibleDriverAccount[]
   assert.deepEqual(editAccounts.map((item) => item.id), [motorista.id])

@@ -78,7 +78,7 @@ export function matchesUserListFilters(
   if (filters.statusFilter === 'active' && !user.active) {
     return false
   }
-  if (filters.statusFilter === 'inactive' && user.active) {
+  if ((filters.statusFilter === 'inactive' || filters.statusFilter === 'archived') && user.active) {
     return false
   }
   return true

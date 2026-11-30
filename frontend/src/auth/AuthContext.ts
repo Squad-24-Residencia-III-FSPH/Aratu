@@ -11,6 +11,9 @@ export interface AuthContextValue {
   notice: string
   reauthenticate?: (credentials: LoginCredentials, options?: SignInOptions) => Promise<void>
   revalidateSession?: () => Promise<void>
+  authorizationLoading: boolean
+  authorizationError: string
+  refreshAuthorization: () => void
   renewalPrompt: boolean
   renewalPending: boolean
   renewalError: string

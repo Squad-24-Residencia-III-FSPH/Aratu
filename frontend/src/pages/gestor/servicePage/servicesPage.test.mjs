@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import { sessionFor } from '../../../../tests/fixtures.mjs'
+import { paginatedFixture, sessionFor } from '../../../../tests/fixtures.mjs'
 
 const viteCacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aratu-services-test-'))
 
@@ -112,7 +112,7 @@ function makeVehicle(id, overrides = {}) {
 }
 
 function renderPage(api, profile = 'GESTOR') {
-  const auth = { session: sessionFor(profile), signIn: async () => {}, logout() {}, api, notice: '' }
+  const auth = { session: sessionFor(profile), signIn: async () => {}, logout() {}, api: paginatedFixture(api, '/services'), notice: '' }
   return render(createElement(AuthContext.Provider, { value: auth }, createElement(ServicesPage)))
 }
 
@@ -215,7 +215,8 @@ test('T07-P02: veículo inativo fica indisponível para nova seleção e víncul
   renderPage(api)
   await screen.findByText('Serviço Teste Frota')
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Editar tipo de serviço Serviço Teste Frota' }))
+  await user.click(screen.getByRole('button', { name: 'Ações de Serviço Teste Frota' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Editar cadastro' }))
 
   const dialog = await screen.findByRole('dialog')
   assert.ok(within(dialog).getByText('TQH9V06 (inativo)'))
@@ -261,7 +262,8 @@ test('T07-P02/P07: falha apenas no PUT de vínculos na edição não fecha diál
   renderPage(api)
   await screen.findByText('Serviço Edição Parcial')
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Editar tipo de serviço Serviço Edição Parcial' }))
+  await user.click(screen.getByRole('button', { name: 'Ações de Serviço Edição Parcial' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Editar cadastro' }))
 
   const dialog = await screen.findByRole('dialog')
   await user.click(within(dialog).getByRole('combobox', { name: 'Veículos compatíveis' }))
@@ -315,7 +317,8 @@ test('T07-P04: foca primeiro campo inválido no cadastro e na inativação, e as
   assert.equal(dom.window.document.activeElement, nameInput)
 
   await user.click(within(dialog).getByRole('button', { name: 'Voltar' }))
-  await user.click(screen.getByRole('button', { name: 'Inativar tipo de serviço Transporte Existente' }))
+  await user.click(screen.getByRole('button', { name: 'Ações de Transporte Existente' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Arquivar' }))
   const statusDialog = await screen.findByRole('dialog')
   const statusReason = within(statusDialog).getByRole('textbox', { name: 'Justificativa' })
   await user.click(within(statusDialog).getByRole('button', { name: 'Inativar tipo' }))
@@ -441,7 +444,7 @@ test('RBAC: perfil sem permissão recebe feedback de acesso restrito sem consult
     called += 1
     return jsonResponse([])
   }
-  renderPage(api, 'SOLICITANTE')
+  renderPage(api, 'MOTORISTA')
   assert.ok(await screen.findByText('Acesso restrito'))
   assert.equal(called, 0)
 })

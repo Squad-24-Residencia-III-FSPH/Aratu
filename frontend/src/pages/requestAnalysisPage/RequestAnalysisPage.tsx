@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { useInRouterContext, useSearchParams } from 'react-router-dom'
+import { useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  Dialog, DialogTitle, DialogContent, DialogActions,
   Alert,
   Box,
   Button,
@@ -11,7 +12,7 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useAuth } from '../../auth/useAuth'
-import { resolveProfile } from '../../auth/profiles'
+import { hasAnyPermission, hasPermission } from '../../auth/access'
 import PageHeader from '../../components/ui/PageHeader'
 import DataTable from '../../components/ui/DataTable'
 import type { DataTableColumn } from '../../components/ui/DataTable'
@@ -22,7 +23,6 @@ import StateFeedback from '../../components/ui/StateFeedback'
 import StatusChip from '../../components/ui/StatusChip'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import { accessibleControls } from '../../components/ui/accessibleControls'
-import { canAnalyzeRequests } from '../../requests/requestAccess'
 import { listRequests, getRequest } from '../../services/requestsService'
 import type { RequestDetailView } from '../../services/requestsService'
 import type {
@@ -53,7 +53,7 @@ import type {
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50]
 
-type DialogAction = { request: RequestDetailView; decision: 'approve' | 'reject' | 'return' } | null
+type DialogAction = { request: RequestDetailView; decision: 'reject' | 'return' } | null
 
 function readBrowserSearch(): string {
   if (typeof window === 'undefined') return ''
@@ -73,10 +73,12 @@ export default function RequestAnalysisPage() {
 
 function RequestAnalysisWithRouter() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
   const serialized = searchParams.toString()
 
   return (
     <RequestAnalysisContent
+      onSchedule={id => navigate(`${TRIP_SCHEDULING_PATH}?requestId=${encodeURIComponent(id)}`)}
       initialSearch={serialized}
       onSyncSearch={(next) => {
         setSearchParams(next, { replace: true })
@@ -86,15 +88,18 @@ function RequestAnalysisWithRouter() {
 }
 
 interface RequestAnalysisContentProps {
+  onSchedule?: (id: string) => void
   initialSearch: string
   onSyncSearch?: (next: URLSearchParams) => void
 }
 
-function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysisContentProps) {
+function RequestAnalysisContent({ initialSearch, onSchedule, onSyncSearch }: RequestAnalysisContentProps) {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = profile !== null && canAnalyzeRequests(profile)
-  const canDecideActions = profile === 'GESTOR'
+  const canSchedule = hasPermission(session, 'requests:approve-and-schedule')
+  const canReturn = hasPermission(session, 'requests:return')
+  const canReject = hasPermission(session, 'requests:reject')
+  const canDecideActions = canSchedule || canReturn || canReject
+  const allowed = hasAnyPermission(session, ['requests:read:all', 'requests:approve-and-schedule', 'requests:return', 'requests:reject'])
   const isCompactView = useMediaQuery('(max-width:899.95px)')
 
   const initialDraft = parseRequestAnalysisSearchParams(initialSearch)
@@ -123,7 +128,6 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
 
   const [notice, setNotice] = useState('')
   const [conflictNotice, setConflictNotice] = useState('')
-  const [approvedRequestId, setApprovedRequestId] = useState<string | null>(null)
 
   const noticeRef = useRef<HTMLDivElement>(null)
   const conflictNoticeRef = useRef<HTMLDivElement>(null)
@@ -158,7 +162,7 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
   useEffect(() => {
     if (!allowed) return
     let current = true
-    void listRequests(api, { ...filters, status: 'PENDING', page: page + 1, pageSize })
+    void listRequests(api, { ...filters, statuses: ['PENDING', 'APPROVED'], page: page + 1, pageSize })
       .then((data) => {
         if (!current) return
         setListResult({ key: queryKey, data })
@@ -259,7 +263,6 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
     setConflictedRequestId(null)
     setNotice('')
     setConflictNotice('')
-    setApprovedRequestId(null)
     setPage(0)
     setFilters(toPendingRequestApiFilters(draftFilters))
   }
@@ -272,10 +275,9 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
     setSelectedId(null)
     setConflictedRequestId(null)
     setPage(0)
-    setFilters({ status: 'PENDING', page: 1, pageSize: 20 })
+    setFilters({ statuses: ['PENDING', 'APPROVED'], page: 1, pageSize: 20 })
     setNotice('')
     setConflictNotice('')
-    setApprovedRequestId(null)
     setReload((value) => value + 1)
   }
 
@@ -288,7 +290,7 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
     }
   }
 
-  function openDecision(request: RequestDetailView, decision: 'approve' | 'reject' | 'return') {
+  function openDecision(request: RequestDetailView, decision: 'reject' | 'return') {
     setDialogAction({ request, decision })
     setReason('')
     setReasonTouched(false)
@@ -297,7 +299,6 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
     setDecisionConflict(false)
     setNotice('')
     setConflictNotice('')
-    setApprovedRequestId(null)
     lastExitFocusTarget.current = 'trigger'
   }
 
@@ -345,13 +346,10 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
     if (result.ok) {
       lastExitFocusTarget.current = 'notice'
       setNotice(
-        dialogAction.decision === 'approve'
-          ? `Solicitação #${dialogAction.request.id} aprovada.`
-          : dialogAction.decision === 'return'
+        dialogAction.decision === 'return'
             ? `Solicitação #${dialogAction.request.id} devolvida para correção.`
             : `Solicitação #${dialogAction.request.id} rejeitada.`,
       )
-      setApprovedRequestId(dialogAction.decision === 'approve' ? dialogAction.request.id : null)
       setDialogAction(null)
       setSelectedId(null)
       setConflictedRequestId(null)
@@ -408,7 +406,7 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
             {request.requesterName}
           </Typography>
           <Typography variant="caption" color="text.secondary">
-            {request.serviceName}
+            {request.serviceName ?? 'A definir no agendamento'}
           </Typography>
         </Stack>
       ),
@@ -445,7 +443,7 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
       <Button
         variant={selected ? 'contained' : 'outlined'}
         aria-pressed={selected}
-        aria-label={`${selected ? 'Solicitação selecionada' : 'Ver detalhes da solicitação'} ${request.id}`}
+        aria-label={selected ? `Solicitação selecionada ${request.id}` : `Ver detalhes da solicitação ${request.id}, de ${request.requesterName}`}
         onClick={() => selectRequest(request.id)}
         sx={{
           minHeight: 44,
@@ -534,16 +532,6 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
               severity="success"
               role="status"
               sx={{ mb: 2 }}
-              action={approvedRequestId ? (
-                <Button
-                  component="a"
-                  href={`#${TRIP_SCHEDULING_PATH}?requestId=${encodeURIComponent(approvedRequestId)}`}
-                  color="inherit"
-                  sx={{ minHeight: 44 }}
-                >
-                  Agendar viagem
-                </Button>
-              ) : undefined}
             >
               {notice}
             </Alert>
@@ -581,7 +569,7 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
             <Box
               sx={{
                 display: 'grid',
-                gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'minmax(0, 1.5fr) minmax(320px, 1fr)' },
+                gridTemplateColumns: 'minmax(0, 1fr)',
                 gap: 2.5,
                 alignItems: 'start',
               }}
@@ -617,7 +605,7 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
                             <EntityCard.Body>
                               <Stack spacing={0.5}>
                                 <Typography variant="body2">
-                                  <strong>Serviço:</strong> {request.serviceName}
+                                  <strong>Serviço:</strong> {request.serviceName ?? 'A definir no agendamento'}
                                 </Typography>
                                 <Typography variant="body2">
                                   <strong>Data e horário:</strong>{' '}
@@ -704,7 +692,9 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
                 />
               </Box>
 
-              <Stack ref={detailsSectionRef} spacing={2} sx={{ minWidth: 0 }}>
+              <Dialog open={selectedId !== null && dialogAction === null} onClose={() => setSelectedId(null)} fullWidth maxWidth="md" aria-labelledby="analysis-detail-title">
+                <DialogTitle id="analysis-detail-title">Detalhes da solicitação #{selectedId}</DialogTitle>
+                <DialogContent dividers><Stack ref={detailsSectionRef} spacing={2} sx={{ minWidth: 0 }}>
                 <RequestAnalysisDetails
                   selectedId={selectedId}
                   detail={currentDetail}
@@ -722,18 +712,16 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
                       </Typography>
                     )}
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ flexWrap: 'wrap' }}>
-                      <Button
+                      {canSchedule && <Button
                         variant="contained"
                         color="success"
-                        disabled={!canDecide}
-                        onClick={() => {
-                          if (currentDetail && canDecide) openDecision(currentDetail, 'approve')
-                        }}
+                        disabled={!currentDetail || (!canDecide && currentDetail.status !== 'APPROVED')}
+                        onClick={() => currentDetail && onSchedule?.(currentDetail.id)}
                         sx={{ minHeight: 44, flex: 1 }}
                       >
-                        Aprovar solicitação
-                      </Button>
-                      <Button
+                        Aprovar e agendar
+                      </Button>}
+                      {canReturn && <Button
                         variant="outlined"
                         disabled={!canDecide}
                         onClick={() => {
@@ -742,8 +730,8 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
                         sx={{ minHeight: 44, flex: 1 }}
                       >
                         Devolver para correção
-                      </Button>
-                      <Button
+                      </Button>}
+                      {canReject && <Button
                         variant="outlined"
                         color="error"
                         disabled={!canDecide}
@@ -753,41 +741,24 @@ function RequestAnalysisContent({ initialSearch, onSyncSearch }: RequestAnalysis
                         sx={{ minHeight: 44, flex: 1 }}
                       >
                         Recusar definitivamente
-                      </Button>
+                      </Button>}
                     </Stack>
                   </Stack>
                 )}
-              </Stack>
+              </Stack></DialogContent>
+                <DialogActions><Button onClick={() => setSelectedId(null)}>Fechar</Button></DialogActions>
+              </Dialog>
             </Box>
           )}
 
           <ConfirmDialog
             sx={accessibleControls}
             open={dialogAction !== null}
-            title={
-              dialogAction?.decision === 'reject'
-                ? 'Recusar definitivamente'
-                : dialogAction?.decision === 'return'
-                  ? 'Devolver para correção'
-                  : 'Aprovar solicitação'
-            }
-            description={
-              dialogAction?.decision === 'reject'
-                ? `Informe por que a solicitação para ${dialogAction.request.destination} está sendo recusada definitivamente.`
-                : dialogAction?.decision === 'return'
-                  ? 'Informe o que o Solicitante precisa corrigir antes de uma nova análise.'
-                  : `Confirma a aprovação da solicitação para ${dialogAction?.request.destination}?`
-            }
-            confirmLabel={
-              dialogAction?.decision === 'reject'
-                ? 'Recusar definitivamente'
-                : dialogAction?.decision === 'return'
-                  ? 'Devolver para correção'
-                  : 'Aprovar solicitação'
-            }
+            title={dialogAction?.decision === 'reject' ? 'Recusar definitivamente' : 'Devolver para correção'}
+            description={dialogAction?.decision === 'reject' ? 'Informe a justificativa da recusa definitiva.' : 'Informe o que o solicitante precisa corrigir.'}
             cancelLabel={decisionConflict ? 'Fechar' : 'Cancelar'}
+            confirmLabel={dialogAction?.decision === 'reject' ? 'Recusar definitivamente' : 'Devolver para correção'}
             danger={dialogAction?.decision === 'reject'}
-            confirmColor={dialogAction?.decision === 'approve' ? 'success' : undefined}
             loading={decisionBusy}
             confirmDisabled={
               decisionConflict

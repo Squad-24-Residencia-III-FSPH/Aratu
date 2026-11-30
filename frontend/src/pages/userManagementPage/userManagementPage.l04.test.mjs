@@ -71,9 +71,9 @@ after(async () => {
 })
 
 const profiles = [
-  { id: '1', name: 'ADMINISTRADOR', description: 'Administração do sistema', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '2', name: 'GESTOR', description: 'Gestão de frota', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '3', name: 'SOLICITANTE', description: 'Solicitações internas', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: '1', name: 'ADMINISTRADOR', displayName: 'Administrador', active: true, revision: 1, defaultPath: null, description: 'Administração do sistema', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: '2', name: 'GESTOR', displayName: 'Gestor de Frota', active: true, revision: 1, defaultPath: null, description: 'Gestão de frota', createdAt: '2026-01-01T00:00:00.000Z' },
+  { id: '3', name: 'SOLICITANTE', displayName: 'Solicitante', active: true, revision: 1, defaultPath: null, description: 'Solicitações internas', createdAt: '2026-01-01T00:00:00.000Z' },
 ]
 
 function makeUser(id, overrides = {}) {
@@ -395,7 +395,8 @@ test('T02-P07 e T03-P05: envio em andamento expõe aria-busy, anúncio único de
   assert.match(document.body.textContent, /Usuário cadastrado com sucesso \(ID #3\)/)
 
   // Edição lenta com PUT
-  await user.click(screen.getByRole('button', { name: 'Editar Pessoa Fictícia 2' }))
+  await user.click(screen.getByRole('button', { name: 'Ações de Pessoa Fictícia 2' }))
+  await user.click(screen.getByRole('menuitem', {name: 'Editar'}))
   dialog = screen.getByRole('dialog')
   const editForm = dialog.querySelector('form')
   await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }))
@@ -437,7 +438,8 @@ test('T02-P06: registro criado na página 2 ou fora do filtro ativo oferece cons
   const searchInput = screen.getByRole('textbox', { name: 'Buscar usuários por nome ou e-mail' })
   fireEvent.change(searchInput, { target: { value: 'pagina2@example.test' } })
   await screen.findByText('Pessoa Página Dois')
-  await user.click(screen.getByRole('button', { name: 'Editar Pessoa Página Dois' }))
+  await user.click(screen.getByRole('button', { name: 'Ações de Pessoa Página Dois' }))
+  await user.click(screen.getByRole('menuitem', {name: 'Editar'}))
   dialog = screen.getByRole('dialog')
   const emailInput = within(dialog).getByRole('textbox', { name: /E-mail institucional/ })
   await user.clear(emailInput)
@@ -487,7 +489,8 @@ test('conflito 409 de revisão na edição permite recarregar dados atuais do us
   await screen.findByText('Pessoa Fictícia 2')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Editar Pessoa Fictícia 2' }))
+  await user.click(screen.getByRole('button', { name: 'Ações de Pessoa Fictícia 2' }))
+  await user.click(screen.getByRole('menuitem', {name: 'Editar'}))
   const dialog = screen.getByRole('dialog')
   await user.click(within(dialog).getByRole('button', { name: 'Salvar alterações' }))
 

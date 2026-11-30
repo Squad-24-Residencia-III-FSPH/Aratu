@@ -91,7 +91,7 @@ export default function RequestAnalysisDetails({
           <Detail label="Origem" value={detail.origin} />
           <Detail label="Destino" value={detail.destination} />
           <Detail label="Finalidade" value={detail.purpose} />
-          <Detail label="Tipo de serviço" value={detail.serviceName} />
+          <Detail label="Tipo de serviço" value={detail.serviceName ?? 'A definir no agendamento'} />
           <Detail label="Passageiros" value={String(detail.passengers)} />
           <Detail label="Necessidades especiais" value={detail.specialRequirements || 'Não informadas'} />
           <Detail label="Observações" value={detail.notes || 'Nenhuma'} />

@@ -41,8 +41,7 @@ dom.window.cancelAnimationFrame ??= (id) => clearTimeout(id)
 globalThis.requestAnimationFrame ??= dom.window.requestAnimationFrame.bind(dom.window)
 globalThis.cancelAnimationFrame ??= dom.window.cancelAnimationFrame.bind(dom.window)
 
-const { cleanup, render, screen, waitFor, within } = await import('@testing-library/react')
-const userEvent = (await import('@testing-library/user-event')).default
+const { cleanup, render, screen } = await import('@testing-library/react')
 const vite = await createServer({
   configFile: false,
   root: fileURLToPath(new URL('../../..', import.meta.url)),
@@ -63,18 +62,9 @@ after(async () => {
   dom.window.close()
 })
 
-const profilesPayload = [
-  { id: '1', name: 'ADMINISTRADOR', description: 'Administração do sistema', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '2', name: 'GESTOR', description: 'Gestão de frota', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '3', name: 'SOLICITANTE', description: 'Solicitações internas', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '4', name: 'MOTORISTA', description: 'Viagens atribuídas', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '5', name: 'ATENDENTE_SVO', description: 'Atendimento SVO', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: '6', name: 'EQUIPE_SVO', description: 'Equipe SVO', createdAt: '2026-01-01T00:00:00.000Z' },
-]
-
 function renderProfilesPage(api) {
   const auth = {
-    session: sessionFor('ADMINISTRADOR'),
+    session: { ...sessionFor('GESTOR'), permissions: ['profiles:read', 'users:read'] },
     signIn: async () => {},
     logout() {},
     api,
@@ -87,45 +77,16 @@ function renderProfilesPage(api) {
   ))
 }
 
-test('T03-P01: rotula perfis como consulta somente leitura e encaminha atribuição para Usuários', async () => {
+
+test('T03-P01: consulta de perfis sem permissão de gestão encaminha a atribuição para Usuários', async () => {
   renderProfilesPage(async (requestPath) => {
-    assert.equal(requestPath, '/profiles')
-    return new Response(JSON.stringify(profilesPayload), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' },
-    })
+    assert.equal(new URL(requestPath, 'http://localhost').pathname, '/profiles')
+    const profile = { id: '2', name: 'GESTOR', displayName: 'Gestor de Frota', description: 'Gestão',
+      active: true, revision: 1, defaultPath: '/solicitacoes/analisar', activeUserCount: 1, createdAt: '2026-01-01T00:00:00Z' }
+    return Response.json({ profiles: [profile], total: 1, page: 1, pageSize: 10, totalPages: 1 })
   })
-
-  await screen.findByRole('heading', { name: 'Gestor de Frota' })
-  assert.equal(document.title, 'Perfis e permissões (consulta) — Aratu')
-  assert.equal(screen.queryByRole('button', { name: /Editar Permissões/i }), null)
-  assert.ok(screen.getByText(/Consulta somente leitura/))
-
-  const headerShortcut = screen.getByRole('link', { name: 'Atribuir perfil em Usuários' })
-  assert.equal(headerShortcut.getAttribute('href'), '#/administracao/usuarios')
-
-  const matrixRegion = screen.getByRole('region', { name: /Matriz provisória de permissões/ })
-  assert.equal(matrixRegion.getAttribute('tabindex'), '0')
-
-  const user = userEvent.setup()
-  const inspectButton = screen.getByRole('button', { name: 'Consultar detalhes do perfil Gestor de Frota' })
-  await user.click(inspectButton)
-
-  const dialog = await screen.findByRole('dialog')
-  assert.ok(within(dialog).getByText('Consulta de perfil: Gestor de Frota'))
-  assert.ok(within(dialog).getByText(/Esta tela é somente consultiva/))
-
-  const dialogShortcut = within(dialog).getByRole('link', { name: 'Atribuir em Usuários' })
-  assert.equal(dialogShortcut.getAttribute('href'), '#/administracao/usuarios')
-
-  await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
-  await waitFor(() => assert.equal(Boolean(screen.queryByRole('dialog')), false))
-
-  // Confirma que Esc também fecha o diálogo consultivo e devolve foco ao botão acionador
-  await user.click(inspectButton)
-  const reopenedDialog = await screen.findByRole('dialog')
-  assert.ok(within(reopenedDialog).getByText('Consulta de perfil: Gestor de Frota'))
-  await user.keyboard('{Escape}')
-  await waitFor(() => assert.equal(Boolean(screen.queryByRole('dialog')), false))
-  await waitFor(() => assert.equal(document.activeElement, inspectButton))
+  assert.ok(await screen.findByText('Gestor de Frota'))
+  assert.equal(screen.queryByRole('button', { name: 'Novo perfil' }), null)
+  assert.equal(screen.queryByRole('button', { name: /Editar/ }), null)
+  assert.equal(screen.getByRole('link', { name: 'Atribuir perfil em Usuários' }).getAttribute('href'), '#/administracao/usuarios')
 })

@@ -27,7 +27,16 @@ afterEach(() => {
 after(closeAuthDom)
 
 function renderApp(profile, hashPath) {
-  if (profile) window.localStorage.setItem(KEY, JSON.stringify(sessionFor(profile)))
+  if (profile) {
+    const permissions = {
+      MOTORISTA: ['trips:read:assigned', 'trips:execute:assigned'],
+      SOLICITANTE: ['requests:read:own', 'requests:create'],
+      ADMINISTRADOR: ['users:read', 'audit:read', 'trips:read:all', 'dashboard:read', 'svo:orders:read:all'],
+      GESTOR: ['vehicle-documents:read', 'fines:read', 'trips:read:all'],
+      ATENDENTE_SVO: ['svo:occurrences:read'],
+    }[profile]
+    window.localStorage.setItem(KEY, JSON.stringify({...sessionFor(profile), permissions}))
+  }
   window.history.replaceState(null, '', `/#${hashPath}`)
   return render(
     createElement(ThemeProvider, { theme }, createElement(AuthProvider, null, createElement(App))),
@@ -52,6 +61,10 @@ test('retoma hodômetro e rota após expiração para o mesmo motorista e descar
         : Response.json([trip])
     }
     if (url.endsWith('/auth/me') && expire) return Response.json({ erro: 'Token inválido ou expirado.' }, { status: 401 })
+    if (url.endsWith('/auth/me')) {
+      const claims = JSON.parse(Buffer.from(renewed.token.split('.')[1], 'base64url'))
+      return Response.json({id: String(claims.id), nome: renewed.nome, perfil: renewed.perfil, permissions: ['trips:read:assigned', 'trips:execute:assigned']})
+    }
     return Response.json({})
   }
 
@@ -98,14 +111,14 @@ test('App aplica guarda no alias /minhas-solicitacoes e abre Nova Solicitação 
 
   renderApp('MOTORISTA', '/minhas-solicitacoes')
   await waitFor(() => assert.equal(window.location.hash, '#/viagens/minhas'))
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   assert.equal(document.title, 'Minhas viagens — Aratu')
 
   cleanup()
   window.localStorage.clear()
   renderApp('SOLICITANTE', '/minhas-solicitacoes?status=PENDING')
   await waitFor(() => assert.equal(window.location.hash, '#/solicitacoes/minhas?status=PENDING'))
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   assert.equal(document.title, 'Minhas solicitações — Aratu')
 
   cleanup()
@@ -127,47 +140,47 @@ test('App integra as 4 novas telas (L10, L11, L16, L20), alias /audit-logs e man
 
   renderApp('ADMINISTRADOR', '/audit-logs?operation=UPDATE')
   await waitFor(() => assert.equal(window.location.hash, '#/auditoria?operation=UPDATE'))
-  assert.equal(document.querySelectorAll('main').length, 1)
-  await waitFor(() => assert.equal(document.title, 'Trilha de Auditoria — Aratu'))
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
+  await waitFor(() => assert.equal(document.title, 'Registros de auditoria — Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('ATENDENTE_SVO', '/svo/solicitacoes')
-  assert.equal(document.querySelectorAll('main').length, 1)
-  await waitFor(() => assert.equal(document.title, 'Solicitações SVO — Aratu'))
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
+  await waitFor(() => assert.equal(document.title, 'Solicitações | Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('GESTOR', '/vehicle-documents')
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   await waitFor(() => assert.equal(document.title, 'Documentos de Veículos — Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('GESTOR', '/multas')
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   await waitFor(() => assert.equal(document.title, 'Multas e Infrações — Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('GESTOR', '/viagens/agenda?from=2026-11-24&to=2026-11-24')
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   await waitFor(() => assert.equal(document.title, 'Agenda de viagens — Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('ADMINISTRADOR', '/viagens/agenda')
-  await waitFor(() => assert.equal(window.location.hash, '#/administracao/usuarios'))
+  await waitFor(() => assert.equal(document.title, 'Agenda de viagens — Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('ADMINISTRADOR', '/frota/dashboard')
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   await waitFor(() => assert.equal(document.title, 'Dashboard da frota — Aratu'))
 
   cleanup()
   window.localStorage.clear()
   renderApp('ADMINISTRADOR', '/svo/acompanhamento')
-  assert.equal(document.querySelectorAll('main').length, 1)
+  await waitFor(() => assert.equal(document.querySelectorAll('main').length, 1))
   await waitFor(() => assert.equal(document.title, 'Acompanhamento de ordens — Aratu'))
 })

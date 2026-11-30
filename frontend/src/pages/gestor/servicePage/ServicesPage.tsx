@@ -4,20 +4,20 @@ import EditIcon from '@mui/icons-material/Edit'
 import RefreshIcon from '@mui/icons-material/Refresh'
 import { Alert, Box, Button, Typography } from '@mui/material'
 import { useAuth } from '../../../auth/useAuth'
-import { resolveProfile } from '../../../auth/profiles'
+import { hasAllPermissions, hasPermission } from '../../../auth/access'
+import RowActionsMenu from '../../../components/ui/RowActionsMenu'
 import DataTable from '../../../components/ui/DataTable'
 import type { DataTableColumn } from '../../../components/ui/DataTable'
 import FilterBar from '../../../components/ui/FilterBar'
-import { FormField } from '../../../components/ui/FormField'
+import { FormField, FormSelect } from '../../../components/ui/FormField'
 import PageHeader from '../../../components/ui/PageHeader'
 import StateFeedback from '../../../components/ui/StateFeedback'
 import { accessibleControls } from '../../../components/ui/accessibleControls'
 import { listVehicles, VehicleRequestError } from '../../../services/vehiclesService'
-import { canManageServiceTypes } from '../../../services/fleetServicesAccess'
 import {
   FleetServiceRequestError,
   listCompatibleVehicles,
-  listFleetServices,
+  listFleetServicePage,
 } from '../../../services/fleetServicesService'
 import type { CompatibleVehicleSummary, FleetService } from '../../../services/fleetServicesService'
 import type { Vehicle } from '../../../vehicles/vehicleTypes'
@@ -28,11 +28,24 @@ import ServiceStatusDialog from './ServiceStatusDialog'
 import { readServiceErrorMessage } from './serviceHelpers'
 import type { ServiceLinksState, ServiceRow } from './serviceHelpers'
 
+const PAGE_SIZE = 20
+const VIEW_OPTIONS = [
+  { value: 'operational', label: 'Em operação' },
+  { value: 'archived', label: 'Arquivados' },
+  { value: 'all', label: 'Todos' },
+]
+
 /** Gerencia o catálogo independente de tipos de serviço. */
 export default function ServicesPage() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = canManageServiceTypes(profile)
+  const allowed = hasPermission(session, 'services:read')
+  const canCreate = hasPermission(session, 'services:create')
+  const canUpdate = hasPermission(session, 'services:update')
+  const canArchive = hasPermission(session, 'services:archive')
+  const canLink = hasAllPermissions(session, ['services:vehicles:manage', 'vehicles:read'])
+  const [page, setPage] = useState(1)
+  const [pages, setPages] = useState(1)
+  const [view, setView] = useState('operational')
   const forbidden = !allowed
 
   const [services, setServices] = useState<FleetService[] | null>(null)
@@ -108,11 +121,13 @@ export default function ServicesPage() {
     const epoch = ++loadEpochRef.current
     let active = true
 
-    void fetchVehiclesCatalog(epoch)
+    if (canLink) void fetchVehiclesCatalog(epoch)
 
-    void listFleetServices(api)
-      .then((loadedServices) => {
+    void listFleetServicePage(api, {page, pageSize: PAGE_SIZE, search: query, ...(view === 'all' ? {} : {active: view === 'operational'})})
+      .then((result) => {
+        const loadedServices = result.items
         if (!active || loadEpochRef.current !== epoch) return
+        setPages(result.totalPages)
         setServices(loadedServices)
         setCatalogError(null)
         setLoadingCatalog(false)
@@ -123,7 +138,7 @@ export default function ServicesPage() {
         }
         setLinksByServiceId(initialLinks)
 
-        void Promise.allSettled(loadedServices.map((service) => fetchServiceLinks(service.id, epoch)))
+        if (canLink) void Promise.allSettled(loadedServices.map((service) => fetchServiceLinks(service.id, epoch)))
       })
       .catch((error: unknown) => {
         if (!active || loadEpochRef.current !== epoch) return
@@ -135,7 +150,7 @@ export default function ServicesPage() {
     return () => {
       active = false
     }
-  }, [api, allowed, refreshCount, fetchServiceLinks, fetchVehiclesCatalog])
+  }, [api, allowed, canLink, page, query, view, refreshCount, fetchServiceLinks, fetchVehiclesCatalog])
 
   const rows: ServiceRow[] = useMemo(() => {
     if (!services) return []
@@ -270,7 +285,7 @@ export default function ServicesPage() {
         title="Tipos de serviço"
         breadcrumbs={['Início', 'Tipos de serviço']}
         description="Cadastre e mantenha os tipos de serviço disponíveis para associação aos veículos."
-        actions={allowed ? (
+        actions={canCreate ? (
           <Button
             variant="contained"
             startIcon={<AddIcon aria-hidden="true" />}
@@ -335,10 +350,11 @@ export default function ServicesPage() {
               <FormField
                 label="Pesquisar tipo de serviço"
                 value={query}
-                onChange={setQuery}
+                onChange={value => { setPage(1); setQuery(value) }}
                 placeholder="Nome ou descrição"
               />
             </Box>
+            <FormSelect label="Atividade" value={view} onChange={value => { setPage(1); setView(value) }} options={canArchive ? VIEW_OPTIONS : VIEW_OPTIONS.slice(0,1)} />
           </FilterBar>
 
           {catalogError && services === null ? (
@@ -354,31 +370,14 @@ export default function ServicesPage() {
           ) : (
             <DataTable
               caption="Tipos de serviço cadastrados"
-              columns={columns}
+              columns={canLink ? columns : columns.filter(column => column.key !== 'vehicles')}
               rows={filteredRows}
               rowKey={(row) => row.service.id}
               minWidth={560}
-              renderActions={(row) => (
-                <Box sx={{ display: 'flex', gap: '4px', justifyContent: 'flex-end' }}>
-                  <Button
-                    size="small"
-                    startIcon={<EditIcon aria-hidden="true" />}
-                    onClick={() => { setFeedback(null); setFormTarget({ mode: 'edit', serviceId: row.service.id }) }}
-                    aria-label={`Editar tipo de serviço ${row.service.name}`}
-                    sx={{ minHeight: 44 }}
-                  >
-                    Editar
-                  </Button>
-                  <Button
-                    size="small"
-                    onClick={() => { setFeedback(null); setStatusTarget(row.service) }}
-                    aria-label={`${row.service.active ? 'Inativar' : 'Ativar'} tipo de serviço ${row.service.name}`}
-                    sx={{ minHeight: 44 }}
-                  >
-                    {row.service.active ? 'Inativar' : 'Ativar'}
-                  </Button>
-                </Box>
-              )}
+              renderActions={row => (canUpdate || canArchive) && <RowActionsMenu label={`Ações de ${row.service.name}`} actions={[
+                ...(canUpdate ? [{key: 'edit', label: 'Editar cadastro', icon: <EditIcon />, onSelect: () => setFormTarget({ mode: 'edit', serviceId: row.service.id })}] : []),
+                ...(canArchive ? [{key: 'archive', label: row.service.active ? 'Arquivar' : 'Restaurar', onSelect: () => setStatusTarget(row.service)}] : []),
+              ]} />}
               busy={loadingCatalog}
               emptyContent={(
                 <StateFeedback
@@ -395,10 +394,16 @@ export default function ServicesPage() {
         </>
       )}
 
+      {pages > 1 && <Box component="nav" aria-label="Paginação de serviços">
+        <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>Anterior</Button>
+        Página {page} de {pages}
+        <Button disabled={page >= pages} onClick={() => setPage(page + 1)}>Próxima</Button>
+      </Box>}
       {formTarget && (formTarget.mode === 'new' || editingRow) && (
         <ServiceFormDialog
           key={formTarget.mode === 'new' ? 'new' : editingRow?.service.id}
           api={api}
+          canLink={canLink}
           vehicles={vehicles}
           vehiclesLoadError={vehiclesError}
           onRetryVehicles={retryVehicles}

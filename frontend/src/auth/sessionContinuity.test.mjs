@@ -139,7 +139,7 @@ test('rascunho em memória sobrevive à expiração para o mesmo userId e é des
   assert.deepEqual(draftApi.draft, { destino: 'Hospital Fictício Central' })
 
   // Mesmo userId retorna e conserva o rascunho.
-  globalThis.fetch = async () => Response.json(s101b)
+  globalThis.fetch = async (url) => Response.json(String(url).endsWith('/auth/me') ? { id: '101', nome: s101b.nome, perfil: s101b.perfil } : s101b)
   await act(async () => { await auth.signIn(credentials) })
   assert.deepEqual(draftApi.draft, { destino: 'Hospital Fictício Central' })
   assert.equal(continuity.consumeReturnPath(), '/solicitacoes/minhas')
@@ -150,13 +150,13 @@ test('rascunho em memória sobrevive à expiração para o mesmo userId e é des
   assert.deepEqual(draftApi.draft, { destino: '' })
 
   // Novo rascunho do usuário 101 é descartado ao entrar com usuário 202.
-  globalThis.fetch = async () => Response.json(s101a)
+  globalThis.fetch = async (url) => Response.json(String(url).endsWith('/auth/me') ? { id: '101', nome: s101a.nome, perfil: s101a.perfil } : s101a)
   await act(async () => { await auth.signIn(credentials) })
   act(() => draftApi.setDraft({ destino: 'Unidade Fictícia Norte' }))
   globalThis.fetch = async () => Response.json({ erro: 'Token inválido' }, { status: 401 })
   await act(async () => { await assert.rejects(auth.api('/requests'), /expirou/) })
 
-  globalThis.fetch = async () => Response.json(s202)
+  globalThis.fetch = async (url) => Response.json(String(url).endsWith('/auth/me') ? { id: '202', nome: s202.nome, perfil: s202.perfil } : s202)
   await act(async () => { await auth.signIn(credentials) })
   assert.deepEqual(draftApi.draft, { destino: '' })
 })

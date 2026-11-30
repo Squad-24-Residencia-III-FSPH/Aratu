@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import { sessionFor } from '../../../../tests/fixtures.mjs'
+import { paginatedFixture, sessionFor } from '../../../../tests/fixtures.mjs'
 
 const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aratu-vehicles-page-test-'))
 const dom = new JSDOM('<!doctype html><html lang="pt-BR"><head><title>Início — Aratu</title></head><body></body></html>', {
@@ -104,7 +104,7 @@ function mountPage(api, { profile = 'GESTOR', initialEntry = '/veiculos' } = {})
         {
           value: {
             session: sessionFor(profile),
-            api,
+            api: paginatedFixture(api, '/vehicles'),
             notice: '',
             logout() {},
             signIn: async () => {},
@@ -171,6 +171,7 @@ test('persiste filtros nos query params da URL e restaura o recorte ao reabrir',
   })
 
   assert.ok(await screen.findByText('TQB9M10'))
+  await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
   await user.click(screen.getByRole('combobox', { name: /Situação/ }))
   await user.click(await screen.findByRole('option', { name: 'Disponível' }))
 
@@ -190,6 +191,7 @@ test('persiste filtros nos query params da URL e restaura o recorte ao reabrir',
 
   assert.ok(await screen.findByText('Recorte confirmado: Situação: Disponível · 1 veículo'))
   assert.deepEqual(reloadCalls, ['/vehicles?status=AVAILABLE'])
+  await userEvent.setup().click(screen.getByRole('button', { name: /Mais filtros/ }))
   assert.equal(screen.getByRole('combobox', { name: /Situação/ }).textContent, 'Disponível')
 
   await userEvent.setup().click(screen.getByRole('button', { name: 'Limpar filtros' }))
@@ -216,25 +218,26 @@ test('em falha 503 de novo filtro mantém recorte anterior como desatualizado, s
   }, { initialEntry: '/veiculos?status=AVAILABLE' })
 
   assert.ok(await screen.findByText('TQA5V23'))
-  const editButton = screen.getByRole('button', { name: 'Editar veículo TQA5V23' })
-  const statusButton = screen.getByRole('button', { name: 'Alterar situação do veículo TQA5V23' })
+  const editButton = screen.getByRole('button', { name: 'Ações do veículo TQA5V23' })
+  const statusButton = screen.getByRole('button', { name: 'Ver detalhes do veículo TQA5V23' })
   assert.equal(editButton.disabled, false)
   assert.equal(statusButton.disabled, false)
 
+  await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
   await user.click(screen.getByRole('combobox', { name: /Situação/ }))
   await user.click(await screen.findByRole('option', { name: 'Inativo' }))
 
   assert.ok(await screen.findByText(/Atualizando a lista para Situação: Inativo/))
-  assert.equal(screen.getByRole('button', { name: 'Editar veículo TQA5V23' }).disabled, true)
-  assert.equal(screen.getByRole('button', { name: 'Alterar situação do veículo TQA5V23' }).disabled, true)
+  assert.equal(screen.queryByRole('button', { name: 'Ações do veículo TQA5V23' }), null)
+  assert.equal(screen.queryByRole('button', { name: 'Ações do veículo TQA5V23' }), null)
 
   resolvePendingInactive()
 
   assert.ok(await screen.findByText('A lista exibida está desatualizada.'))
   assert.ok(screen.getByText(/Recorte exibido \(desatualizado\): Situação: Disponível · 1 veículo/))
   assert.ok(screen.getByText('TQA5V23'))
-  assert.equal(screen.getByRole('button', { name: 'Editar veículo TQA5V23' }).disabled, true)
-  assert.equal(screen.getByRole('button', { name: 'Alterar situação do veículo TQA5V23' }).disabled, true)
+  assert.equal(screen.queryByRole('button', { name: 'Ações do veículo TQA5V23' }), null)
+  assert.equal(screen.queryByRole('button', { name: 'Ações do veículo TQA5V23' }), null)
   assert.equal(screen.queryByText('Ajuste ou limpe os filtros para ver outros veículos.'), null)
 
   failInactive = false
@@ -324,7 +327,8 @@ test('VehicleStatusDialog move foco para Justificativa quando vazia, cancela com
     return Response.json([current])
   })
 
-  await user.click(await screen.findByRole('button', { name: 'Alterar situação do veículo TQA5V23' }))
+  await user.click(await screen.findByRole('button', { name: 'Ações do veículo TQA5V23' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Alterar situação' }))
   const dialog = await screen.findByRole('dialog', { name: 'Alterar situação do veículo' })
 
   await user.click(within(dialog).getByRole('button', { name: 'Enviar para manutenção' }))
@@ -338,7 +342,8 @@ test('VehicleStatusDialog move foco para Justificativa quando vazia, cancela com
   })
   assert.equal(calls.filter((call) => call.method === 'PATCH').length, 0)
 
-  await user.click(screen.getByRole('button', { name: 'Alterar situação do veículo TQA5V23' }))
+  await user.click(await screen.findByRole('button', { name: 'Ações do veículo TQA5V23' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Alterar situação' }))
   const reopenedDialog = await screen.findByRole('dialog', { name: 'Alterar situação do veículo' })
   await user.type(within(reopenedDialog).getByLabelText(/Justificativa/), 'Revisão programada fictícia')
   await user.click(within(reopenedDialog).getByRole('button', { name: 'Enviar para manutenção' }))
@@ -376,7 +381,8 @@ test('persiste filtro livre de tipo de veículo na URL e trata edição com conf
   assert.ok(screen.getByText('TQA5V23'))
   assert.equal(screen.queryByText('TQB9M10'), null)
 
-  await user.click(screen.getByRole('button', { name: 'Editar veículo TQA5V23' }))
+  await user.click(await screen.findByRole('button', { name: 'Ações do veículo TQA5V23' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Editar cadastro' }))
   const editDialog = await screen.findByRole('dialog', { name: 'Editar veículo' })
   await user.type(within(editDialog).getByLabelText(/Justificativa/), 'Ajuste concorrente fictício')
   await user.click(within(editDialog).getByRole('button', { name: 'Atualizar' }))

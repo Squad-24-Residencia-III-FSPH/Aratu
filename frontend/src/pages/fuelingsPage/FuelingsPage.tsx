@@ -20,7 +20,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined'
 import HistoryOutlined from '@mui/icons-material/HistoryOutlined'
 import { useInRouterContext, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
-import { resolveProfile } from '../../auth/profiles'
+import { hasPermission } from '../../auth/access'
 import { accessibleControls } from '../../components/ui/accessibleControls'
 import DataTable from '../../components/ui/DataTable'
 import type { DataTableColumn } from '../../components/ui/DataTable'
@@ -28,7 +28,6 @@ import FilterBar from '../../components/ui/FilterBar'
 import { FormField, FormSelect } from '../../components/ui/FormField'
 import PageHeader from '../../components/ui/PageHeader'
 import StateFeedback from '../../components/ui/StateFeedback'
-import { canAccessFuelings } from '../../fuelings/fuelingAccess'
 import { FUEL_TYPE_LABELS } from '../../fuelings/fuelingTypes'
 import type { FuelingFilters, FuelingList, FuelingVersion } from '../../fuelings/fuelingTypes'
 import { listDrivers } from '../../services/driversService'
@@ -134,8 +133,9 @@ function EmptyVehiclesFeedback() {
 /** Lista e registra abastecimentos conforme os contratos da API FROTA-64. */
 export default function FuelingsPage() {
   const { api, session } = useAuth()
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = canAccessFuelings(profile)
+  const allowed = hasPermission(session, 'fuelings:read')
+  const canCreate = hasPermission(session, 'fuelings:create')
+  const canRectify = hasPermission(session, 'fuelings:rectify')
   const theme = useTheme()
   const smallScreen = useMediaQuery(theme.breakpoints.down('sm'))
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
@@ -408,7 +408,7 @@ export default function FuelingsPage() {
         breadcrumbs={['Início', 'Abastecimentos']}
         sx={{ mb: 3, minWidth: 0 }}
         titleSx={{ fontSize: { xs: '1.35rem', sm: '1.75rem' }, overflowWrap: 'anywhere' }}
-        actions={allowed ? (
+        actions={canCreate ? (
           <Button
             ref={registerButtonRef}
             type="button"
@@ -572,7 +572,7 @@ export default function FuelingsPage() {
                               setCorrectionTarget(fueling)
                               setFormOpen(true)
                             }}
-                            disabled={fueling.isAnnulled || !fueling.revision}
+                            disabled={!canRectify || fueling.isAnnulled || !fueling.revision}
                             startIcon={<EditOutlined aria-hidden="true" />}
                             sx={{ minHeight: 48 }}
                           >
@@ -625,7 +625,7 @@ export default function FuelingsPage() {
                           setCorrectionTarget(fueling)
                           setFormOpen(true)
                         }}
-                        disabled={fueling.isAnnulled || !fueling.revision}
+                        disabled={!canRectify || fueling.isAnnulled || !fueling.revision}
                         sx={{ minHeight: 44 }}
                       >
                         Corrigir

@@ -39,7 +39,8 @@ export function createAuthRouter(
 
   router.post('/login', controller.login)
   router.post('/logout', authenticate, ...(currentUser ? [currentUser] : []), controller.logout)
-  router.get('/me', authenticate, currentUser ?? meFallback, controller.me)
+  router.get('/me', authenticate, currentUser ?? meFallback, controller.session)
+  if (currentUser) router.get('/session', authenticate, currentUser, controller.session)
 
   return router
 }

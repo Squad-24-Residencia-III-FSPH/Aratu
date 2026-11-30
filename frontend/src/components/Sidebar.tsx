@@ -278,11 +278,11 @@ function SidebarNavContent({
         </Box>
       ))}
 
-      {navigation.footerItems.length > 0 && (
+      {(navigation.footerItems ?? []).length > 0 && (
         <>
           <Divider sx={{ my: 2 }} />
           <List dense disablePadding>
-            {navigation.footerItems.map((item) => renderSidebarItem(item))}
+            {(navigation.footerItems ?? []).map((item) => renderSidebarItem(item))}
           </List>
         </>
       )}
@@ -317,8 +317,8 @@ export default function Sidebar({
   const { session } = useAuth();
 
   const profile = session ? resolveProfile(session.perfil) : null;
-  const navigation = getSidebarNavigation(profile);
-  const roleLabel = session ? profileLabel(session.perfil) : 'Usuário';
+  const navigation = getSidebarNavigation(profile, session?.permissions);
+  const roleLabel = session ? profileLabel(session.perfil, session.profile?.displayName) : 'Usuário';
 
   const resolvedDesktopExpanded = desktopExpanded ?? prefersExpanded;
   const showMobileDrawer = isCompactViewport && (controlledMobileOpen ?? internalMobileOpen);
@@ -333,7 +333,7 @@ export default function Sidebar({
     () => [
       ...navigation.topItems,
       ...navigation.sections.flatMap((section) => section.items),
-      ...navigation.footerItems,
+      ...(navigation.footerItems ?? []),
     ],
     [navigation],
   );

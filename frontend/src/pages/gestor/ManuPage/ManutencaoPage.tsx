@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Typography } from '@mui/material'
 import { useAuth } from '../../../auth/useAuth'
-import { resolveProfile } from '../../../auth/profiles'
+import { hasPermission } from '../../../auth/access'
 import DataTable from '../../../components/ui/DataTable'
 import type { DataTableColumn } from '../../../components/ui/DataTable'
 import FilterBar from '../../../components/ui/FilterBar'
@@ -10,7 +10,6 @@ import PageHeader from '../../../components/ui/PageHeader'
 import StateFeedback from '../../../components/ui/StateFeedback'
 import { useMaintenance } from '../../../hooks/useMaintenance'
 import {
-  canManageMaintenance,
   formatCivilDate,
   formatInstant,
   formatMoney,
@@ -58,7 +57,10 @@ const COLUMNS: readonly DataTableColumn<MaintenanceOrder>[] = [
 /** Lista ordens por entrada e gastos por encerramento, preservando os totais vinculados ao recorte. */
 export default function MaintenancePage() {
   const { api, session } = useAuth()
-  const allowed = canManageMaintenance(session ? resolveProfile(session.perfil) : null)
+  const allowed = hasPermission(session, 'maintenance:read')
+  const canCreate = hasPermission(session, 'maintenance:create')
+  const canUpdate = hasPermission(session, 'maintenance:update')
+  const canClose = hasPermission(session, 'maintenance:close')
   const [values, setValues] = useState<FilterFormValues>(EMPTY_FILTER_VALUES)
   const [filters, setFilters] = useState<MaintenanceFilters>({})
   const [fromError, setFromError] = useState('')
@@ -182,7 +184,7 @@ export default function MaintenancePage() {
         title="Manutenção da Frota"
         breadcrumbs={['Início', 'Manutenção']}
         description="Registre a manutenção e acompanhe orçamento, execução e disponibilidade dos veículos."
-        actions={allowed
+        actions={canCreate
           ? (
             <Button
               variant="contained"
@@ -360,6 +362,8 @@ export default function MaintenancePage() {
           {state.selection && !form && (
             state.selection.order ? (
               <MaintenanceDetailDialog
+                canUpdate={canUpdate}
+                canClose={canClose}
                 key={`${state.selection.order.id}-${state.selection.order.revision}`}
                 order={state.selection.order}
                 vehicleSituation={state.vehicleSituation}

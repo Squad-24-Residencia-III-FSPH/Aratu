@@ -147,7 +147,8 @@ function mountPage(api, { profile = 'GESTOR', initialEntry = '/agendar-viagem' }
         {
           value: {
             session: sessionFor(profile),
-            api,
+            api: (path, options) => path === '/services' ? jsonResponse([{id: '2', name: 'Transporte de Materiais Fictício', description: null,
+              categories: ['PASSENGER'], requiresTriage: false, requiresWeight: false, requiresIdentification: false, active: true, revision: 1}]) : api(path, options),
             notice: '',
             logout() {},
             signIn: async () => {},

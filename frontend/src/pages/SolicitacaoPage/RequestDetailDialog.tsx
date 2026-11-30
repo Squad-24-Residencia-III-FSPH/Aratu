@@ -200,7 +200,7 @@ export default function RequestDetailDialog({
                 Dados da solicitação
               </Typography>
               <DetailGrid>
-                <DetailField label="Tipo de serviço" value={detail.serviceName} />
+                <DetailField label="Tipo de serviço" value={detail.serviceName ?? 'A definir no agendamento'} />
                 <DetailField
                   label="Data e horário solicitados"
                   value={`${formatCalendarDate(detail.requestedDate)} às ${detail.requestedTime}`}

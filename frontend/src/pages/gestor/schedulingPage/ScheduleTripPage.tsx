@@ -4,7 +4,6 @@ import { Alert, Box, Button, Checkbox, FormControlLabel, Paper, Stack, Typograph
 import EventAvailableIcon from '@mui/icons-material/EventAvailable'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
-import { resolveProfile } from '../../../auth/profiles'
 import { accessibleControls } from '../../../components/ui/accessibleControls'
 import DataTable from '../../../components/ui/DataTable'
 import type { DataTableColumn } from '../../../components/ui/DataTable'
@@ -17,7 +16,10 @@ import {
   listAvailableDrivers,
   listAvailableVehicles,
 } from '../../../services/schedulingService'
-import { canScheduleTrips } from '../../../trips/tripSchedulingAccess'
+import { listFleetServices } from '../../../services/fleetServicesService'
+import type { FleetService } from '../../../services/fleetServicesService'
+import { hasPermission } from '../../../auth/access'
+import DirectTripPage from './DirectTripPage'
 import { TripRequestError } from '../../../trips/tripTypes'
 import type { ApprovedRequestSummary, DriverAvailability, VehicleAvailability } from '../../../trips/tripTypes'
 import {
@@ -134,13 +136,28 @@ function renderUnavailableDetails(summary: UnavailableSummary, heading: string) 
 }
 
 /** Agenda solicitações aprovadas com veículos e motoristas disponíveis no período escolhido. */
+function createIdempotencyKey(): string {
+  return crypto.randomUUID()
+}
+
 export default function ScheduleTripPage() {
+  const [routeSearchParams] = useSearchParams()
+  if (routeSearchParams.get('mode') === 'direct') return <DirectTripPage />
+  return <ApprovedRequestSchedulePage />
+}
+
+function ApprovedRequestSchedulePage() {
+
   const { api, session } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const requestIdFromUrl = searchParams.get('requestId')
   const selectedRequestId = requestIdFromUrl ?? ''
-  const profile = session ? resolveProfile(session.perfil) : null
-  const allowed = canScheduleTrips(profile)
+  const allowed = hasPermission(session, 'requests:approve-and-schedule')
+  const [services, setServices] = useState<FleetService[] | null>(null)
+  const [servicesError, setServicesError] = useState('')
+  const [serviceRefresh, setServiceRefresh] = useState(0)
+  const [serviceSelection, setServiceSelection] = useState<{requestId: string; serviceId: string} | null>(null)
+  const submission = useRef<{payload: string; key: string} | null>(null)
 
   const [requestsState, setRequestsState] = useState<RequestsFetchState>(INITIAL_REQUESTS_STATE)
   const [requestRefresh, setRequestRefresh] = useState(0)
@@ -243,8 +260,26 @@ export default function ScheduleTripPage() {
   const scheduledEnd = basePeriodValidation.scheduledEnd
   const validPeriod = basePeriodValidation.isValid
 
-  const availabilityKey = selectedRequest && validPeriod && scheduledStart && scheduledEnd
-    ? `${selectedRequest.id}|${selectedRequest.serviceId}|${scheduledStart}|${scheduledEnd}|${availabilityRefresh}`
+  useEffect(() => {
+    if (!allowed) return
+    let current = true
+    void listFleetServices(api)
+      .then((loaded) => { if (current) setServices(loaded.filter((service) => service.active)) })
+      .catch((error: unknown) => {
+        if (current) setServicesError(formatError(error))
+      })
+    return () => { current = false }
+  }, [api, allowed, serviceRefresh])
+
+  const requestedServiceId = selectedRequest
+    ? serviceSelection?.requestId === selectedRequest.id
+      ? serviceSelection.serviceId
+      : selectedRequest.serviceId ?? ''
+    : ''
+  const selectedService = services?.find((service) => service.id === requestedServiceId) ?? null
+  const serviceId = services && requestedServiceId && !selectedService ? '' : requestedServiceId
+  const availabilityKey = selectedRequest && selectedService && validPeriod && scheduledStart && scheduledEnd
+    ? `${selectedRequest.id}|${serviceId}|${scheduledStart}|${scheduledEnd}|${availabilityRefresh}`
     : null
 
   useEffect(() => {
@@ -257,7 +292,7 @@ export default function ScheduleTripPage() {
         api,
         scheduledStart,
         scheduledEnd,
-        selectedRequest.serviceId,
+        serviceId,
         controller.signal,
         { requestId: selectedRequest.id, passengers: selectedRequest.passengers },
       ),
@@ -316,7 +351,7 @@ export default function ScheduleTripPage() {
       current = false
       controller.abort()
     }
-  }, [api, selectedRequest, scheduledStart, scheduledEnd, validPeriod, availabilityKey])
+  }, [api, selectedRequest, scheduledStart, scheduledEnd, validPeriod, availabilityKey, serviceId])
 
   const activeSnapshot = availabilityKey !== null && availabilitySnapshot?.key === availabilityKey
     ? availabilitySnapshot
@@ -416,7 +451,9 @@ export default function ScheduleTripPage() {
     setReconciliationNotice('')
     setSuccessMessage('')
     try {
-      const trip = await scheduleTrip(api, {
+      const input = {
+        serviceId,
+        expectedRevision: selectedRequest.revision,
         requestId: selectedRequest.id,
         vehicleId,
         driverId,
@@ -426,7 +463,11 @@ export default function ScheduleTripPage() {
           specialRequirementsAcknowledged,
           evidenceDescription: evidenceDescription.trim(),
         } : {}),
-      })
+      }
+      const payload = JSON.stringify(input)
+      if (submission.current?.payload !== payload) submission.current = {payload, key: createIdempotencyKey()}
+      const trip = await scheduleTrip(api, input, submission.current.key)
+      submission.current = null
       pendingTriggerRef.current = 'refresh'
       setSuccessMessage(`Solicitação #${selectedRequest.id} agendada com sucesso como viagem #${trip.id}.`)
       setSearchParams({})
@@ -501,9 +542,10 @@ export default function ScheduleTripPage() {
   return (
     <Box sx={{ minWidth: 0, maxWidth: '100%', ...accessibleControls }}>
       <PageHeader
+        actions={hasPermission(session, 'trips:create-direct') && <Button onClick={() => setSearchParams({mode: 'direct'})}>Criar viagem sem solicitação</Button>}
         title="Agendar viagem"
         breadcrumbs={['Início', 'Agendar viagem']}
-        description="Escolha uma solicitação aprovada e aloque recursos disponíveis para o período previsto."
+        description="Escolha uma solicitação pendente ou aprovada e aloque recursos disponíveis para o período previsto."
         sx={{ mb: { xs: 2, md: 3 } }}
       />
 
@@ -533,13 +575,13 @@ export default function ScheduleTripPage() {
         <>
           {selectedRequestId && !selectedRequest && (
             <Alert severity="warning" role="status" sx={{ mb: 2 }}>
-              {`A solicitação #${selectedRequestId} não está mais aguardando agendamento. Selecione outra solicitação aprovada na lista abaixo.`}
+              {`A solicitação #${selectedRequestId} não está mais aguardando agendamento. Selecione outra solicitação pendente ou aprovada na lista abaixo.`}
             </Alert>
           )}
 
-          <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>Solicitações aprovadas</Typography>
+          <Typography component="h2" variant="h6" sx={{ mb: 1.5 }}>Solicitações para agendamento</Typography>
           <DataTable
-            caption="Solicitações aprovadas aguardando agendamento"
+            caption="Solicitações para agendamento aguardando agendamento"
             columns={REQUEST_COLUMNS}
             rows={requests ?? []}
             rowKey={(request) => request.id}
@@ -576,7 +618,7 @@ export default function ScheduleTripPage() {
                     gap: { xs: 1.5, sm: 2 },
                   }}
                 >
-                  {fieldValue('Tipo de serviço', selectedRequest.serviceName)}
+                  {fieldValue('Tipo de serviço', selectedService?.name ?? 'A definir no agendamento')}
                   {fieldValue('Origem', selectedRequest.origin)}
                   {fieldValue('Destino', selectedRequest.destination)}
                   {fieldValue('Finalidade', selectedRequest.purpose)}
@@ -598,6 +640,20 @@ export default function ScheduleTripPage() {
                 variant="outlined"
                 sx={{ p: { xs: 1.5, sm: 3 }, borderRadius: 2, minWidth: 0 }}
               >
+                {servicesError && <StateFeedback kind="error" title="Não foi possível carregar os tipos de serviço"
+                  description={servicesError} actionLabel="Tentar novamente"
+                  onAction={() => { setServices(null); setServicesError(''); setServiceRefresh((current) => current + 1) }} sx={{ mb: 2 }} />}
+                  <FormSelect
+                    label="Tipo de serviço"
+                    value={serviceId}
+                    onChange={value => { setServiceSelection({requestId: selectedRequest.id, serviceId: value}); setVehicleId(''); setDriverId('') }}
+                    options={(services ?? []).map((service) => ({ value: service.id, label: service.name }))}
+                    emptyLabel={services === null ? 'Carregando serviços…' : 'Selecione um tipo de serviço'}
+                    disabled={services === null || services.length === 0}
+                    helperText={selectedRequest.serviceName && !selectedService
+                      ? 'O serviço anterior não está ativo. Escolha um serviço disponível para este agendamento.'
+                      : 'Os veículos serão filtrados pelos vínculos ativos deste serviço.'}
+                  />
                 <Typography id="schedule-form-title" component="h2" variant="h6" sx={{ mb: 0.5 }}>
                   Período e alocação
                 </Typography>

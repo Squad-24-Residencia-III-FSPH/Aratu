@@ -187,13 +187,12 @@ test('createRequest exige 201 com ID real e classifica falhas incertas vs valida
     origin: 'Origem Fictícia',
     destination: 'Destino Fictício',
     purpose: 'Visita técnica fictícia',
-    serviceId: '2',
   })
   assert.deepEqual(created, { id: '15', status: 'PENDING' })
   assert.equal(captured.url, '/requests')
   assert.equal(captured.method, 'POST')
   assert.deepEqual(Object.keys(captured.body).sort(), [
-    'destination', 'origin', 'purpose', 'requestedDate', 'requestedTime', 'serviceId',
+    'destination', 'origin', 'purpose', 'requestedDate', 'requestedTime',
   ])
 
   await assert.rejects(
@@ -203,8 +202,7 @@ test('createRequest exige 201 com ID real e classifica falhas incertas vs valida
       origin: 'A',
       destination: 'B',
       purpose: 'C',
-      serviceId: '4',
-    }),
+      }),
     (error) => error instanceof RequestActionError && error.kind === 'validation' && !isUncertainRequestError(error),
   )
 
@@ -215,8 +213,7 @@ test('createRequest exige 201 com ID real e classifica falhas incertas vs valida
       origin: 'A',
       destination: 'B',
       purpose: 'C',
-      serviceId: '2',
-    }),
+      }),
     (error) => error instanceof RequestActionError && error.kind === 'server' && isUncertainRequestError(error),
   )
 
@@ -227,8 +224,7 @@ test('createRequest exige 201 com ID real e classifica falhas incertas vs valida
       origin: 'A',
       destination: 'B',
       purpose: 'C',
-      serviceId: '2',
-    }),
+      }),
     (error) => error instanceof RequestActionError && error.kind === 'session' && !isUncertainRequestError(error),
   )
 
@@ -242,7 +238,6 @@ test('createRequest exige 201 com ID real e classifica falhas incertas vs valida
     origin: 'A',
     destination: 'B',
     purpose: 'C',
-    serviceId: '2',
     passengers: 3,
     notes: 'Observação revisada',
     expectedRevision: 2,
@@ -259,8 +254,7 @@ test('createRequest exige 201 com ID real e classifica falhas incertas vs valida
       origin: 'A',
       destination: 'B',
       purpose: 'C',
-      serviceId: '2',
-      expectedRevision: 1,
+        expectedRevision: 1,
       reason: 'Ajuste',
     }),
     (error) => error instanceof RequestActionError && error.kind === 'conflict' && !isUncertainRequestError(error),
@@ -285,7 +279,6 @@ test('helpers de URL e validação rejeitam período invertido, espaços vazios 
 
   const fixedNow = new Date('2026-11-24T15:00:00.000Z') // 12:00 America/Maceio
   const pastValidation = validateRequestForm({
-    serviceId: '2',
     requestedDate: '2026-11-24',
     requestedTime: '11:30',
     origin: '   ',
@@ -339,7 +332,7 @@ test('carrega lista real de GET /requests, exibe "0 de 0" no vazio e aplica filt
   assert.equal(document.activeElement, fromInput)
 })
 
-test('abre formulário por ?nova=1, carrega apenas serviços ativos, valida erros em PT-BR e envia passageiros e observações via POST /requests', async () => {
+test('abre formulário por ?nova=1, deixa o serviço para o agendamento e envia passageiros e observações via POST /requests', async () => {
   const createdRequests = []
   const postBodies = []
   const api = async (url, options = {}) => {
@@ -374,19 +367,7 @@ test('abre formulário por ?nova=1, carrega apenas serviços ativos, valida erro
   const dialog = await screen.findByRole('dialog')
   assert.ok(within(dialog).getByText('Nova Solicitação de Viagem'))
 
-  const serviceSelect = await within(dialog).findByRole('combobox', { name: /Tipo de serviço/i })
-  await user.click(within(dialog).getByRole('button', { name: 'Enviar Solicitação' }))
-
-  assert.ok(await within(dialog).findByText('Selecione o tipo de serviço.'))
-  assert.equal(serviceSelect.getAttribute('aria-invalid'), 'true')
-  assert.equal(document.activeElement, serviceSelect)
-  assert.equal(postBodies.length, 0)
-
-  await user.click(serviceSelect)
-  assert.ok(await screen.findByRole('option', { name: 'Transporte Institucional de Passageiros' }))
-  assert.equal(screen.queryByRole('option', { name: 'Serviço Inativo de Controle' }), null)
-  await user.click(screen.getByRole('option', { name: 'Transporte Institucional de Passageiros' }))
-
+  assert.equal(within(dialog).queryByRole('combobox', { name: /Tipo de serviço/i }), null)
   fireEvent.change(within(dialog).getByLabelText(/Data da Viagem/i), { target: { value: FUTURE_REQUEST_DATE } })
   fireEvent.change(within(dialog).getByLabelText(/Horário de Saída/i), { target: { value: '09:30' } })
   fireEvent.change(within(dialog).getByRole('textbox', { name: /Origem/i }), { target: { value: 'Base Fictícia L12' } })
@@ -400,7 +381,6 @@ test('abre formulário por ?nova=1, carrega apenas serviços ativos, valida erro
   assert.ok(await screen.findByText(/Solicitação #99 enviada com sucesso/))
   assert.equal(postBodies.length, 1)
   assert.deepEqual(postBodies[0], {
-    serviceId: '2',
     requestedDate: FUTURE_REQUEST_DATE,
     requestedTime: '09:30',
     origin: 'Base Fictícia L12',
@@ -445,9 +425,7 @@ test('preserva entradas em falha 503 de POST /requests, protege contra duplo cli
   renderSolicitacaoPage(api, ['/solicitacoes/minhas?status=APPROVED&action=new'])
 
   const dialog = await screen.findByRole('dialog')
-  const serviceSelect = await within(dialog).findByRole('combobox', { name: /Tipo de serviço/i })
-  await user.click(serviceSelect)
-  await user.click(await screen.findByRole('option', { name: 'Transporte Institucional de Passageiros' }))
+  assert.equal(within(dialog).queryByRole('combobox', { name: /Tipo de serviço/i }), null)
   fireEvent.change(within(dialog).getByLabelText(/Data da Viagem/i), { target: { value: FUTURE_REQUEST_DATE } })
   fireEvent.change(within(dialog).getByLabelText(/Horário de Saída/i), { target: { value: '14:00' } })
   fireEvent.change(within(dialog).getByRole('textbox', { name: /Origem/i }), { target: { value: 'Unidade Origem Preservar' } })
@@ -569,7 +547,7 @@ test('detalhe distingue agendamento, confirmação, devolução e recusa definit
   fireEvent.click(within(dialogReturned).getByRole('button', { name: 'Corrigir e reenviar' }))
 
   const resubmitDialog = await screen.findByRole('dialog', { name: 'Corrigir Solicitação #2' })
-  assert.ok(await within(resubmitDialog).findByRole('combobox', { name: /Tipo de serviço/i }))
+  assert.equal(within(resubmitDialog).queryByRole('combobox', { name: /Tipo de serviço/i }), null)
   fireEvent.change(within(resubmitDialog).getByLabelText(/Data da Viagem/i), { target: { value: FUTURE_REQUEST_DATE } })
   fireEvent.click(within(resubmitDialog).getByRole('button', { name: 'Confirmar Reenvio' }))
   assert.ok(await within(resubmitDialog).findByText('Informe a justificativa do reenvio.'))
@@ -620,7 +598,7 @@ test('trata conflito 409 no reenvio preservando entrada e permitindo atualizar a
   fireEvent.click(await within(detailDialog).findByRole('button', { name: 'Corrigir e reenviar' }))
 
   const resubmitDialog = await screen.findByRole('dialog', { name: 'Corrigir Solicitação #2' })
-  await within(resubmitDialog).findByRole('combobox', { name: /Tipo de serviço/i })
+  assert.equal(within(resubmitDialog).queryByRole('combobox', { name: /Tipo de serviço/i }), null)
   fireEvent.change(within(resubmitDialog).getByLabelText(/Data da Viagem/i), { target: { value: FUTURE_REQUEST_DATE } })
   fireEvent.change(within(resubmitDialog).getByRole('textbox', { name: /Justificativa do reenvio/i }), {
     target: { value: 'Reenvio concorrente' },
@@ -631,32 +609,6 @@ test('trata conflito 409 no reenvio preservando entrada e permitindo atualizar a
   fireEvent.click(within(resubmitDialog).getByRole('button', { name: 'Atualizar solicitação' }))
   const refreshedDialog = await screen.findByRole('dialog', { name: /Detalhes da Solicitação #2/ })
   assert.ok(await within(refreshedDialog).findByText('v3'))
-})
-
-test('preserva campos quando GET /services falha e permite recuperar o catálogo sem perder o rascunho', async () => {
-  let serviceCalls = 0
-  const api = async (url) => {
-    if (url.startsWith('/requests?')) {
-      return Response.json({ requests: [], total: 0, page: 1, pageSize: 20, totalPages: 0 })
-    }
-    if (url === '/services') {
-      serviceCalls += 1
-      if (serviceCalls === 1) return Response.json({ erro: 'Catálogo temporariamente indisponível.' }, { status: 503 })
-      return Response.json(activeServices)
-    }
-    throw new Error(`Rota inesperada: ${url}`)
-  }
-
-  renderSolicitacaoPage(api, ['/solicitacoes/minhas?nova=1'])
-  const dialog = await screen.findByRole('dialog')
-
-  assert.ok(await within(dialog).findByText('Não foi possível carregar os tipos de serviço.'))
-  fireEvent.change(within(dialog).getByRole('textbox', { name: /Destino/i }), { target: { value: 'Destino Mantido Após Erro' } })
-
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Tentar novamente' }))
-  assert.ok(await within(dialog).findByRole('combobox', { name: /Tipo de serviço/i }))
-  assert.equal(within(dialog).getByRole('textbox', { name: /Destino/i }).value, 'Destino Mantido Após Erro')
-  assert.equal(serviceCalls, 2)
 })
 
 test('bloqueia perfis não solicitantes na tela mesmo no alias', async () => {

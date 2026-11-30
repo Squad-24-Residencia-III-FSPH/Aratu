@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { Box, Button, Paper, Stack, Typography } from '@mui/material'
 import { useAuth } from '../../auth/useAuth'
-import { resolveProfile } from '../../auth/profiles'
+import { hasAnyPermission, hasPermission } from '../../auth/access'
 import { tokenUserId } from '../../auth/token'
 import PageHeader from '../../components/ui/PageHeader'
 import FilterBar from '../../components/ui/FilterBar'
@@ -9,7 +9,6 @@ import { FormField, FormSelect } from '../../components/ui/FormField'
 import DataTable from '../../components/ui/DataTable'
 import StateFeedback from '../../components/ui/StateFeedback'
 import StatusChip from '../../components/ui/StatusChip'
-import { canAccessReports } from '../../reports/reportAccess'
 import { formatReportCell } from '../../reports/reportPresentation'
 import { REPORT_MODULE_LABELS } from '../../reports/reportTypes'
 import { useReports } from '../../hooks/useReports'
@@ -21,9 +20,9 @@ import styles from './ReportsPage.module.css'
 /** Orquestra o catálogo modular, a conferência obrigatória da prévia e a exportação dos relatórios operacionais. */
 export default function ReportsPage() {
   const { api, session } = useAuth()
-  const allowed = canAccessReports(session ? resolveProfile(session.perfil) : null)
-  const state = useReports(api, session ? tokenUserId(session.token) : null, allowed, session?.perfil ?? '')
-
+  const allowed = hasAnyPermission(session, ['reports:read:trips', 'reports:read:fleet', 'reports:read:maintenance', 'reports:read:svo', 'reports:read:auth'])
+  const accessRevision = `${session?.profile?.id ?? session?.perfil ?? ''}:${session?.profile?.revision ?? 0}`
+  const state = useReports(api, session ? tokenUserId(session.token) : null, allowed, accessRevision)
   const printTriggerRef = useRef<HTMLButtonElement | null>(null)
   const fromInputRef = useRef<HTMLInputElement | null>(null)
   const toInputRef = useRef<HTMLInputElement | null>(null)
@@ -80,7 +79,11 @@ export default function ReportsPage() {
   if (!allowed) return <StateFeedback kind="forbidden" title="Seu perfil não tem permissão para gerar relatórios." />
 
   const canSubmitPreview = Boolean(report && selection.columns.length > 0 && !busy)
-  const canExport = Boolean(report && state.isPreviewConfirmed && !fieldErrors.summary && !busy)
+  const exportModule = report?.module === 'VIAGENS' ? 'trips'
+    : report?.module === 'MANUTENCOES' ? 'maintenance'
+      : report?.module === 'SVO' ? 'svo'
+        : report?.module === 'AUTENTICACAO_RBAC' ? 'auth' : 'fleet'
+  const canExport = Boolean(report && hasPermission(session, `reports:export:${exportModule}`) && state.isPreviewConfirmed && !fieldErrors.summary && !busy)
   const showConferenceGuidance = Boolean(report && !state.loading && !state.error && !state.isPreviewConfirmed)
 
   const totalsSummary = preview && state.isPreviewConfirmed && (

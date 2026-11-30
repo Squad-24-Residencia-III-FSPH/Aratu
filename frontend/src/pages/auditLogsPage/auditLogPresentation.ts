@@ -7,11 +7,11 @@ import { canManageMaintenance, MAINTENANCE_PATH } from '../../maintenance/mainte
 import { canAccessReports } from '../../reports/reportAccess'
 import { REPORTS_PATH } from '../../reports/reportTypes'
 import { canAnalyzeRequests, REQUEST_ANALYSIS_PATH } from '../../requests/requestAccess'
-import { canManageServiceTypes, SERVICE_TYPES_PATH } from '../../services/fleetServicesAccess'
+import { SERVICE_TYPES_PATH } from '../../services/fleetServicesAccess'
 import { SVO_ORDERS_PATH } from '../../svo/svoOrderTypes'
 import { TRIP_CONFIRMATION_PATH } from '../../trips/tripConfirmationTypes'
-import { canReadDrivers, DRIVERS_PATH } from '../../drivers/driverAccess'
-import { canReadVehicles, VEHICLES_PATH } from '../../vehicles/vehicleAccess'
+import { DRIVERS_PATH } from '../../drivers/driverAccess'
+import { VEHICLES_PATH } from '../../vehicles/vehicleAccess'
 import type { AuditLogEntry } from '../../types/auditLog'
 import { OPERATIONAL_TIME_ZONE } from '../../utils/dates'
 
@@ -125,17 +125,17 @@ export function resolveAuditRecordTarget(
       : null
   }
   if (log.table === 'fleet.vehicles') {
-    return canReadVehicles(profile)
+    return (profile === 'ADMINISTRADOR' || profile === 'GESTOR')
       ? { path: VEHICLES_PATH, label: 'Abrir tela de veículos' }
       : null
   }
   if (log.table === 'fleet.drivers') {
-    return canReadDrivers(profile)
+    return (profile === 'ADMINISTRADOR' || profile === 'GESTOR')
       ? { path: DRIVERS_PATH, label: 'Abrir tela de motoristas' }
       : null
   }
   if (log.table === 'fleet.services') {
-    return canManageServiceTypes(profile)
+    return (profile === 'ADMINISTRADOR' || profile === 'GESTOR')
       ? { path: SERVICE_TYPES_PATH, label: 'Abrir tipos de serviço' }
       : null
   }

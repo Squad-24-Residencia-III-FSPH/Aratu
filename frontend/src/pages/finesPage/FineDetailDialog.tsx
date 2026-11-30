@@ -38,6 +38,8 @@ interface FineDetailDialogProps {
   error: string
   onRetry: () => void
   onClose: () => void
+  canUpdate: boolean
+  canChangeStatus: boolean
   onEdit: (fine: FineDetail) => void
   onRequestStatusChange: (fine: FineDetail, nextStatus: FineStatus) => void
 }
@@ -49,6 +51,8 @@ export default function FineDetailDialog({
   error,
   onRetry,
   onClose,
+  canUpdate,
+  canChangeStatus,
   onEdit,
   onRequestStatusChange,
 }: FineDetailDialogProps) {
@@ -315,12 +319,12 @@ export default function FineDetailDialog({
         </Button>
         {fine && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            {!isFineClosed(fine) && (
+            {canUpdate && !isFineClosed(fine) && (
               <Button type="button" variant="outlined" onClick={() => onEdit(fine)} sx={{ minHeight: 44 }}>
                 Retificar multa
               </Button>
             )}
-            {allowedTransitions.map((nextStatus) => (
+            {canChangeStatus && allowedTransitions.map((nextStatus) => (
               <Button
                 key={nextStatus}
                 type="button"

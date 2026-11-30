@@ -8,7 +8,7 @@ import { JSDOM } from 'jsdom'
 import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 import react from '@vitejs/plugin-react'
-import { sessionFor } from '../../../tests/fixtures.mjs'
+import { paginatedFixture, sessionFor } from '../../../tests/fixtures.mjs'
 
 const viteCacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aratu-vite-l06-test-'))
 
@@ -102,8 +102,8 @@ function jsonResponse(value, status = 200) {
   })
 }
 
-function renderPage(api, profile = 'GESTOR') {
-  const auth = { session: sessionFor(profile), signIn: async () => {}, logout() {}, api, notice: '' }
+function renderPage(api, profile = 'ADMINISTRADOR') {
+  const auth = { session: sessionFor(profile), signIn: async () => {}, logout() {}, api: paginatedFixture(api, '/drivers'), notice: '' }
   return render(createElement(AuthContext.Provider, { value: auth }, createElement(DriversPage)))
 }
 
@@ -115,7 +115,7 @@ test('T06-P08: atualiza document.title para Motoristas — Aratu e restaura ao s
   assert.equal(document.title, 'Entrar — Aratu')
 })
 
-test('T06-P01 e T06-P02: gestor e administrador consomem /drivers/eligible-accounts desacoplado de filtro e sem /users', async () => {
+test('T06-P01 e T06-P02: administrador consulta /drivers/eligible-accounts desacoplado de filtro e sem /users', async () => {
   const seen = []
   const inactiveDriver = makeDriver(2, { status: 'INACTIVE', userId: null })
   const api = async (path) => {
@@ -130,16 +130,17 @@ test('T06-P01 e T06-P02: gestor e administrador consomem /drivers/eligible-accou
     return jsonResponse([makeDriver(1, { status: 'ACTIVE', userId: '4' }), inactiveDriver])
   }
 
-  renderPage(api, 'GESTOR')
+  renderPage(api, 'ADMINISTRADOR')
   await screen.findByText('Motorista Fictício 1')
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('combobox', { name: 'Filtrar por situação' }))
+  await user.click(screen.getByRole('button', { name: /Mais filtros/ }))
+  await user.click(screen.getByRole('combobox', { name: 'Situação específica' }))
   await user.click(await screen.findByRole('option', { name: 'Inativo' }))
   await waitFor(() => assert.equal(screen.queryByText('Motorista Fictício 1'), null))
   assert.ok(screen.getByText('Motorista Fictício 2'))
 
-  await user.click(screen.getByRole('button', { name: 'Cadastrar Motorista' }))
+  await user.click(screen.getByRole('button', { name: 'Cadastrar motorista' }))
   const accountSelect = await screen.findByRole('combobox', { name: 'Conta de usuário vinculada (opcional)' })
   await waitFor(() => assert.equal(accountSelect.getAttribute('aria-disabled'), null))
   await user.click(accountSelect)
@@ -166,10 +167,10 @@ test('T06-P02: trata 409 concorrente de conta vinculada no campo, preserva dados
     return jsonResponse([])
   }
 
-  renderPage(api, 'GESTOR')
+  renderPage(api, 'ADMINISTRADOR')
   await screen.findByText('Nenhum motorista cadastrado')
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Cadastrar Motorista' }))
+  await user.click(screen.getByRole('button', { name: 'Cadastrar motorista' }))
 
   await user.type(screen.getByRole('textbox', { name: 'Nome completo' }), 'Condutor Concorrente')
   await user.type(screen.getByRole('textbox', { name: 'CPF' }), '12345678901')
@@ -214,7 +215,7 @@ test('T06-P05: oferece nova tentativa quando catálogo falha com 503 preservando
   renderPage(api, 'ADMINISTRADOR')
   await screen.findByText('Nenhum motorista cadastrado')
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Cadastrar Motorista' }))
+  await user.click(screen.getByRole('button', { name: 'Cadastrar motorista' }))
 
   await screen.findByRole('alert')
   assert.ok(screen.getByText(/Catálogo temporariamente indisponível/))
@@ -244,7 +245,7 @@ test('T06-P03: move foco ao primeiro campo inválido no cadastro e na mudança d
   await screen.findByText('Motorista Fictício 10')
   const user = userEvent.setup()
 
-  await user.click(screen.getByRole('button', { name: 'Cadastrar Motorista' }))
+  await user.click(screen.getByRole('button', { name: 'Cadastrar motorista' }))
   await user.type(screen.getByRole('textbox', { name: 'Nome completo' }), '   ')
   await user.click(screen.getByRole('button', { name: 'Cadastrar', exact: true }))
   await waitFor(() => {
@@ -252,8 +253,9 @@ test('T06-P03: move foco ao primeiro campo inválido no cadastro e na mudança d
   })
   await user.click(screen.getByRole('button', { name: 'Cancelar' }))
 
-  await user.click(screen.getByRole('button', { name: 'Inativar Motorista Fictício 10' }))
-  await user.click(screen.getByRole('button', { name: 'Inativar', exact: true }))
+  await user.click(screen.getByRole('button', { name: 'Ações do motorista Motorista Fictício 10' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Arquivar' }))
+  await user.click(screen.getByRole('button', { name: 'Arquivar', exact: true }))
   await waitFor(() => {
     assert.equal(document.activeElement, screen.getByRole('textbox', { name: 'Justificativa' }))
   })
@@ -275,7 +277,7 @@ test('T06-P03 e LGPD: associa 400/409 de CPF ao campo sem ecoar pontuação ou v
   renderPage(api)
   await screen.findByText('Nenhum motorista cadastrado')
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: 'Cadastrar Motorista' }))
+  await user.click(screen.getByRole('button', { name: 'Cadastrar motorista' }))
 
   await user.type(screen.getByRole('textbox', { name: 'Nome completo' }), 'Motorista Fictício')
   await user.type(screen.getByRole('textbox', { name: 'CPF' }), '12345678901')
@@ -315,7 +317,7 @@ test('T06-P04: cancela e ignora resposta tardia ao fechar detalhes durante esper
   await screen.findByText('Motorista Fictício 33')
   const user = userEvent.setup()
 
-  await user.click(screen.getByRole('button', { name: 'Consultar detalhes de Motorista Fictício 33' }))
+  await user.click(screen.getByRole('button', { name: 'Ver detalhes de Motorista Fictício 33' }))
   assert.ok(await screen.findByText('Atualizando detalhes do motorista...'))
   assert.equal(capturedSignal?.aborted, false)
 
@@ -352,13 +354,13 @@ test('T06-P10: detalhes exibem revisão, datas e histórico sanitizado e service
   await screen.findByText('Motorista Fictício 15')
   const user = userEvent.setup()
 
-  await user.click(screen.getByRole('button', { name: 'Consultar detalhes de Motorista Fictício 15' }))
+  await user.click(screen.getByRole('button', { name: 'Ver detalhes de Motorista Fictício 15' }))
   assert.ok(await screen.findByText('Histórico de alterações'))
   assert.ok(screen.getByText(/o endpoint atual de consulta não expõe a linha do tempo detalhada/i))
   await user.click(screen.getByRole('button', { name: 'Fechar' }))
 
   returnEvents = true
-  await user.click(screen.getByRole('button', { name: 'Consultar detalhes de Motorista Fictício 15' }))
+  await user.click(screen.getByRole('button', { name: 'Ver detalhes de Motorista Fictício 15' }))
   assert.ok(await screen.findByText('Cadastro inicial QA'))
   assert.ok(screen.getByText(/Gestor Fictício/))
 
@@ -388,11 +390,12 @@ test('T06-P01: edição consulta eligible-accounts com driverId e preserva vínc
     return jsonResponse([linkedDriver])
   }
 
-  renderPage(api, 'GESTOR')
+  renderPage(api, 'ADMINISTRADOR')
   await screen.findByText('Motorista Fictício 7')
   const user = userEvent.setup()
 
-  await user.click(screen.getByRole('button', { name: 'Editar Motorista Fictício 7' }))
+  await user.click(screen.getByRole('button', { name: 'Ações do motorista Motorista Fictício 7' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Editar cadastro' }))
   const accountSelect = await screen.findByRole('combobox', { name: 'Conta de usuário vinculada (opcional)' })
   await waitFor(() => assert.equal(accountSelect.getAttribute('aria-disabled'), null))
   await user.type(screen.getByRole('textbox', { name: 'Justificativa' }), 'Atualização de dados')

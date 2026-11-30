@@ -16,7 +16,7 @@ interface TopbarProps {
 export default function Topbar({ isCompactViewport, navigationExpanded, onMenuToggle }: TopbarProps) {
   const { session, logout } = useAuth();
   const nome = session?.nome ?? 'Usuário';
-  const perfil = session ? profileLabel(session.perfil) : '';
+  const perfil = session ? profileLabel(session.perfil, session.profile?.displayName) : '';
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
   const isMenuOpen = Boolean(menuAnchor);
@@ -37,7 +37,7 @@ export default function Topbar({ isCompactViewport, navigationExpanded, onMenuTo
   }
 
   return (
-    <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1, backgroundColor: '#FF6B00', boxShadow: 'none' }}>
+    <AppBar position="fixed" sx={{ zIndex: (theme) => theme.zIndex.drawer + 1, backgroundColor: 'primary.main', color: 'primary.contrastText', boxShadow: 'none' }}>
       <Toolbar sx={{ justifyContent: 'space-between', minHeight: '64px !important', px: { xs: 1, sm: 3 }, gap: 1 }}>
 
         {/* Logo */}

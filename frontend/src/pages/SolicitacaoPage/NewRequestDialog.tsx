@@ -1,16 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent, Ref } from 'react'
 import {
   Alert,
   Box,
   Button,
-  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   TextField,
-  Typography,
   useMediaQuery,
   useTheme,
 } from '@mui/material'
@@ -18,10 +16,7 @@ import SendIcon from '@mui/icons-material/Send'
 import type { ApiRequest } from '../../api/client'
 import { useSessionDraft } from '../../auth/sessionDrafts'
 import { accessibleControls } from '../../components/ui/accessibleControls'
-import { FormField, FormSelect } from '../../components/ui/FormField'
-import StateFeedback from '../../components/ui/StateFeedback'
-import { listFleetServices } from '../../services/fleetServicesService'
-import type { FleetService } from '../../services/fleetServicesService'
+import { FormField } from '../../components/ui/FormField'
 import {
   createRequest,
   isUncertainRequestError,
@@ -123,13 +118,6 @@ export default function NewRequestDialog({
   const titleId = useId()
   const descriptionId = useId()
 
-  const [catalogState, setCatalogState] = useState<{
-    key: number
-    services?: FleetService[]
-    error?: string
-  } | null>(null)
-  const [catalogReload, setCatalogReload] = useState(0)
-
   const [fieldErrors, setFieldErrors] = useState<RequestFormErrors>({})
   const [resubmitReason, setResubmitReason, clearResubmitReason] = useSessionDraft('solicitacao:resubmit-reason', '')
   const [reasonError, setReasonError] = useState('')
@@ -143,7 +131,6 @@ export default function NewRequestDialog({
   const submittingRef = useRef(false)
   const submitSequence = useRef(0)
   useEffect(() => () => { submitSequence.current += 1 }, [])
-  const serviceWrapperRef = useRef<HTMLDivElement>(null)
   const dateInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
   const timeInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
   const originInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
@@ -155,12 +142,7 @@ export default function NewRequestDialog({
   const reasonInputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
 
   const focusField = useCallback((field: RequestFormAnyField) => {
-    if (field === 'serviceId') {
-      const target = serviceWrapperRef.current?.querySelector<HTMLElement>('[role="combobox"], input, button')
-      target?.focus()
-      return
-    }
-    const refMap: Record<Exclude<RequestFormAnyField, 'serviceId'>, typeof dateInputRef> = {
+    const refMap: Record<RequestFormAnyField, typeof dateInputRef> = {
       requestedDate: dateInputRef,
       requestedTime: timeInputRef,
       origin: originInputRef,
@@ -177,40 +159,6 @@ export default function NewRequestDialog({
       target.scrollIntoView({ block: 'nearest' })
     }
   }, [])
-
-  useEffect(() => {
-    if (!open) return
-    let current = true
-
-    void listFleetServices(api)
-      .then((loaded) => {
-        if (!current) return
-        setCatalogState({ key: catalogReload, services: loaded.filter((service) => service.active) })
-      })
-      .catch((error: unknown) => {
-        if (!current) return
-        setCatalogState({
-          key: catalogReload,
-          error: error instanceof Error && error.message
-            ? error.message
-            : 'Não foi possível carregar os tipos de serviço ativos.',
-        })
-      })
-
-    return () => {
-      current = false
-    }
-  }, [api, catalogReload, open])
-
-  const isCatalogCurrent = open && catalogState?.key === catalogReload
-  const servicesLoading = open && !isCatalogCurrent
-  const servicesError = isCatalogCurrent ? catalogState.error ?? '' : ''
-  const services = isCatalogCurrent ? catalogState.services ?? null : null
-
-  const serviceOptions = useMemo(
-    () => (services ?? []).map((service) => ({ value: service.id, label: service.name })),
-    [services],
-  )
 
   function handleDialogExited() {
     setFieldErrors({})
@@ -400,7 +348,6 @@ export default function NewRequestDialog({
     }
   }
 
-  const catalogUnavailable = Boolean(servicesError) || (!servicesLoading && services !== null && services.length === 0)
 
   return (
     <Dialog
@@ -476,51 +423,6 @@ export default function NewRequestDialog({
               {listCheckMessage}
             </Alert>
           )}
-
-          <Box ref={serviceWrapperRef}>
-            {servicesLoading ? (
-              <Box
-                role="status"
-                aria-live="polite"
-                aria-busy="true"
-                sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 1 }}
-              >
-                <CircularProgress size={20} />
-                <Typography variant="body2">Carregando tipos de serviço ativos...</Typography>
-              </Box>
-            ) : servicesError ? (
-              <StateFeedback
-                kind="error"
-                title="Não foi possível carregar os tipos de serviço."
-                description={servicesError}
-                actionLabel="Tentar novamente"
-                onAction={() => setCatalogReload((count) => count + 1)}
-                sx={{ mb: 0 }}
-              />
-            ) : services !== null && services.length === 0 ? (
-              <StateFeedback
-                kind="empty"
-                title="Nenhum tipo de serviço ativo disponível."
-                description="Procure a gestão de frota para habilitar um tipo de serviço antes de solicitar."
-                actionLabel="Atualizar catálogo"
-                onAction={() => setCatalogReload((count) => count + 1)}
-                sx={{ mb: 0 }}
-              />
-            ) : (
-              <FormSelect
-                label="Tipo de serviço"
-                value={draft.serviceId}
-                onChange={(value) => updateField('serviceId', value)}
-                options={serviceOptions}
-                emptyLabel="Selecione um tipo de serviço"
-                displayEmpty
-                emptyOptionDisabled
-                required
-                disabled={submitting}
-                error={fieldErrors.serviceId}
-              />
-            )}
-          </Box>
 
           <Box
             sx={{
@@ -666,7 +568,7 @@ export default function NewRequestDialog({
               type="submit"
               variant="contained"
               startIcon={<SendIcon aria-hidden="true" />}
-              disabled={submitting || uncertainSubmit || servicesLoading || catalogUnavailable}
+              disabled={submitting || uncertainSubmit}
               aria-busy={submitting ? 'true' : undefined}
               sx={{ minHeight: 44, minWidth: 44 }}
             >
