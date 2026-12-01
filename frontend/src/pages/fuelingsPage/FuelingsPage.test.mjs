@@ -463,7 +463,8 @@ test('T09-P07: preserva Idempotency-Key na falha incerta, anuncia espera, recupe
 
   await user.click(within(dialog).getByRole('combobox', { name: /Veículo/ }))
   await user.click(await screen.findByRole('option', { name: /TQA5V23/ }))
-  fireEvent.change(within(dialog).getByLabelText(/Data e hora/), { target: { value: '2026-11-22T15:40' } })
+  const fueledAtLocal = fuelingForm.localDateTimeValue(new Date(committedRecord.fueledAt))
+  fireEvent.change(within(dialog).getByLabelText(/Data e hora/), { target: { value: fueledAtLocal } })
   await user.click(within(dialog).getByRole('combobox', { name: /Tipo de combustível/ }))
   await user.click(await screen.findByRole('option', { name: 'Gasolina' }))
   await user.type(within(dialog).getByLabelText(/Litros/), '26,375')

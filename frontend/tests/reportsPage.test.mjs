@@ -91,22 +91,25 @@ test('falha ao imprimir preserva prévia e anuncia estado parcial', async () => 
   assert.ok(await screen.findByText(/A impressão em tela suporta/))
   assert.ok(screen.getByText('QAF1A32'))
 })
-test('impressão aguarda renderização do resultado completo com emissor e colunas selecionadas', async () => {
-  let printed = false
-  dom.window.print = () => {
+test('impressão aguarda renderização do resultado completo com emissor e colunas selecionadas', async (t) => {
+  let printedReport
+  t.mock.method(dom.window, 'print', () => {
     const article = document.querySelector('article')
-    assert.ok(article.textContent.includes('Fundação de Saúde Parreiras Horta'))
-    assert.ok(article.textContent.includes('Gestor Fictício QA'))
-    assert.equal(within(article).getAllByRole('row').length, 3)
-    printed = true
-  }
+    printedReport = {
+      text: article?.textContent ?? '',
+      rowCount: article ? within(article).queryAllByRole('row').length : 0,
+    }
+  })
   const user = mount(async path => path === '/reports/catalog' ? Response.json(catalog) : Response.json({ ...preview,
     generatedAt: '2026-11-16T12:00:00Z', generatedBy: { id: '1', name: 'Gestor Fictício QA', role: 'GESTOR' }, appliedFilters: [{ label: 'Combustível', value: 'Diesel' }] }))
   await user.click(await screen.findByRole('button', { name: 'Gerar prévia' }))
   await screen.findByText('QAF1A32')
   await user.click(screen.getByRole('button', { name: 'Imprimir relatório' }))
-  await waitFor(() => assert.equal(printed, true))
-  await waitFor(() => assert.equal(document.querySelector('article'), null))
+  await waitFor(() => assert.ok(printedReport))
+  assert.match(printedReport.text, /Fundação de Saúde Parreiras Horta/)
+  assert.match(printedReport.text, /Gestor Fictício QA/)
+  assert.equal(printedReport.rowCount, 3)
+  await waitFor(() => assert.ok(!document.querySelector('article'), 'A versão de impressão deve ser removida ao fechar.'))
 })
 test('resposta antiga de prévia é descartada depois de desmontar a tela', async () => {
   let resolvePreview
