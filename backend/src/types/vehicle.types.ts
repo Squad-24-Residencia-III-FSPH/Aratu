@@ -81,6 +81,7 @@ export interface VehicleFilters {
   status?: VehicleStatus
   category?: VehicleCategory
   operationType?: VehicleOperationType
+  vehicleType?: string
   search?: string
   view?: import('./pagination.types').ActivityView
   page?: number

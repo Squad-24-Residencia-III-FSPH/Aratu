@@ -63,6 +63,7 @@ export default function RequestDetailsPanel({ requestId, api }: RequestDetailsPa
 
         <DetailsGrid>
           <Detail label="Solicitante" value={request.requesterName} />
+          <Detail label="Setor do solicitante" value={request.requesterSector || 'Não informado'} />
           <Detail label="Data" value={formatCalendarDate(request.requestedDate)} />
           <Detail label="Horário" value={request.requestedTime} />
           <Detail label="Origem" value={request.origin} />

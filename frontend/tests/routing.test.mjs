@@ -176,7 +176,7 @@ test('somente MOTORISTA abre /viagens/minhas; demais perfis voltam à própria h
 test('caminhos legados do solicitante redirecionam pela home autorizada do perfil atual', () => {
   for (const [profile, home] of destinations) {
     for (const alias of ['/inicio', '/minhas-solicitacoes']) {
-      assert.deepEqual(resolveRoute(sessionFor(profile), alias), { kind: 'redirect', to: home })
+      assert.deepEqual(resolveRoute(sessionFor(profile), alias), { kind: 'redirect', to: home, ...(alias === '/minhas-solicitacoes' && profile === 'SOLICITANTE' ? {preserveSearch: true} : {}) })
     }
   }
   assert.deepEqual(resolveRoute(null, '/minhas-solicitacoes'), { kind: 'redirect', to: '/login' })

@@ -17,6 +17,8 @@ import {
   useTheme,
 } from '@mui/material'
 import { useAuth } from '../auth/useAuth'
+import { hasFormChanges, useUnsavedChangesGuard } from '../auth/useUnsavedChangesGuard'
+import ConfirmDialog from '../components/ui/ConfirmDialog'
 import { hasPermission } from '../auth/access'
 import { useSvoOccurrences } from '../hooks/useSvoOccurrences'
 import DataTable from '../components/ui/DataTable'
@@ -32,6 +34,8 @@ import {
   SVO_OCCURRENCE_STATUS_TONES,
   SVO_REQUESTER_TYPE_LABELS,
 } from '../svo/svoOccurrencePresentation'
+import { isAwaitingSvoDispatch } from '../types/svoOccurrence'
+import SvoOrderDispatchDialog from './svoOccurrencesPage/SvoOrderDispatchDialog'
 import { SVO_OCCURRENCE_STATUSES, SVO_REQUESTER_TYPES } from '../svo/svoOccurrenceTypes'
 import type { CreateSvoOccurrenceInput, SvoOccurrenceFilters, SvoOccurrenceSummary } from '../svo/svoOccurrenceTypes'
 import SvoOccurrenceWorkflowDialog from './svoOccurrencesPage/SvoOccurrenceWorkflowDialog'
@@ -87,19 +91,25 @@ function occurrenceColumns(onView: (occurrence: SvoOccurrenceSummary) => void): 
 function dispatchColumns(
   onView: (occurrence: SvoOccurrenceSummary) => void,
   onRetry: (occurrence: SvoOccurrenceSummary) => void,
+  onDispatch: (occurrence: SvoOccurrenceSummary) => void,
   retryingId: string | null,
+  manualDisabled: boolean,
 ): readonly DataTableColumn<SvoOccurrenceSummary>[] {
   return [
     { key: 'id', header: 'Solicitação', width: 130, render: (occurrence) => `#${occurrence.id}` },
     { key: 'location', header: 'Local', render: (occurrence) => occurrence.location },
     { key: 'waitingReason', header: 'Aguardando', width: 220, render: (occurrence) => occurrence.dispatchWaitReason === 'NO_TEAM' ? 'Equipe sem plantão elegível' : 'Viatura sem vaga elegível' },
     {
-      key: 'actions', header: 'Ações', align: 'right', width: 270,
+      key: 'actions', header: 'Ações', align: 'right', width: 415,
       render: (occurrence) => (
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
           <Button onClick={() => onView(occurrence)} sx={{ minHeight: 44 }}>Detalhes</Button>
           <Button variant="contained" onClick={() => onRetry(occurrence)} disabled={retryingId !== null} sx={{ minHeight: 44 }}>
             {retryingId === occurrence.id ? 'Avaliando...' : 'Tentar despacho'}
+          </Button>
+          <Button variant="outlined" onClick={() => onDispatch(occurrence)} disabled={manualDisabled}
+            aria-label={`Selecionar recursos para solicitação #${occurrence.id}`} sx={{ minHeight: 44 }}>
+            Selecionar recursos
           </Button>
         </Stack>
       ),
@@ -118,9 +128,17 @@ export default function SvoOccurrencesPage() {
   const [formConversionError, setFormConversionError] = useState('')
   const [filterDraft, setFilterDraft] = useState<SvoOccurrenceFilters>(EMPTY_FILTERS)
   const [detailDialogOpen, setDetailDialogOpen] = useState(false)
+  const discard = useUnsavedChangesGuard({
+    isDirty: formOpen && !workflow.creating && hasFormChanges(formValues, EMPTY_FORM),
+    onDiscard: () => setFormValues(EMPTY_FORM),
+  })
+  const closeForm = () => discard.requestDiscard(() => setFormOpen(false))
 
   const canWrite = hasPermission(session, 'svo:occurrences:create')
+  const canConfirm = hasPermission(session, 'svo:occurrences:confirm')
   const canManageDispatch = hasPermission(session, 'svo:orders:manage')
+  const dispatchDraft = workflow.dispatchDraft
+  const manualDisabled = workflow.stale || workflow.submitting || workflow.reconciling || workflow.dispatchingId !== null
 
   function updateForm(field: keyof OccurrenceFormValues, value: string): void {
     setFormValues((current) => ({ ...current, [field]: value }))
@@ -186,12 +204,13 @@ export default function SvoOccurrencesPage() {
 
   const columns = occurrenceColumns((occurrence) => { void viewDetails(occurrence) })
   const rows = workflow.occurrences ?? []
-  const dispatchQueue = rows.filter((occurrence) => occurrence.status === 'CONFIRMED'
-    && occurrence.dispatchRequestedAt && !occurrence.executionOrderId)
+  const dispatchQueue = rows.filter(isAwaitingSvoDispatch)
   const queueColumns = dispatchColumns(
     (occurrence) => { void viewDetails(occurrence) },
     (occurrence) => { void workflow.retryDispatch(occurrence) },
+    workflow.openDispatch,
     workflow.dispatchingId,
+    manualDisabled,
   )
 
   return (
@@ -265,7 +284,7 @@ export default function SvoOccurrencesPage() {
                 Aguardando despacho
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                A equipe e a viatura são selecionadas automaticamente após a triagem. Aqui você pode solicitar uma nova avaliação quando os recursos mudarem.
+                A equipe e a viatura são selecionadas automaticamente após a triagem. Quando houver recursos disponíveis, solicite uma nova avaliação ou selecione a equipe e a viatura.
               </Typography>
               {dispatchQueue.length === 0 ? (
                 <StateFeedback kind="empty" title="Nenhuma solicitação aguardando despacho." />
@@ -285,6 +304,11 @@ export default function SvoOccurrencesPage() {
                           <Button onClick={() => { void viewDetails(occurrence) }} sx={{ minHeight: 48 }}>Detalhes</Button>
                           <Button variant="contained" onClick={() => { void workflow.retryDispatch(occurrence) }} disabled={workflow.dispatchingId !== null} sx={{ minHeight: 48 }}>
                             {workflow.dispatchingId === occurrence.id ? 'Avaliando...' : 'Tentar despacho'}
+                          </Button>
+                          <Button variant="outlined" onClick={() => workflow.openDispatch(occurrence)} disabled={manualDisabled}
+                            aria-label={`Selecionar recursos para solicitação #${occurrence.id}`}
+                            sx={{ minHeight: 48, gridColumn: '1 / -1' }}>
+                            Selecionar recursos
                           </Button>
                         </CardActions>
                       </Card>
@@ -345,7 +369,7 @@ export default function SvoOccurrencesPage() {
 
       <Dialog
         open={formOpen}
-        onClose={workflow.creating ? undefined : () => setFormOpen(false)}
+        onClose={workflow.creating ? undefined : closeForm}
         fullScreen={isSmallScreen}
         fullWidth
         maxWidth="md"
@@ -409,7 +433,7 @@ export default function SvoOccurrencesPage() {
             )}
           </DialogContent>
           <DialogActions sx={{ p: 2, flexWrap: 'wrap' }}>
-            <Button onClick={() => setFormOpen(false)} disabled={workflow.creating} sx={{ minHeight: 44 }}>Cancelar</Button>
+            <Button onClick={closeForm} disabled={workflow.creating} sx={{ minHeight: 44 }}>Cancelar</Button>
             <Button type="submit" variant="contained" disabled={workflow.creating} aria-busy={workflow.creating || undefined} sx={{ minHeight: 44 }}>
               {workflow.creating ? 'Registrando...' : 'Registrar solicitação'}
             </Button>
@@ -417,11 +441,26 @@ export default function SvoOccurrencesPage() {
         </Box>
       </Dialog>
 
+      <ConfirmDialog {...discard.dialogProps} autoFocusCancel />
+
+      {canManageDispatch && dispatchDraft && (
+        <SvoOrderDispatchDialog
+          draft={dispatchDraft}
+          submitting={workflow.submitting}
+          reconciling={workflow.reconciling}
+          onChange={workflow.updateDispatchDraft}
+          onReloadCandidates={() => { void workflow.loadDispatchCandidates(dispatchDraft.occurrence.id) }}
+          onSubmit={workflow.submitDispatch}
+          onReconcile={() => { void workflow.reconcileDispatch() }}
+          onClose={workflow.closeDispatch}
+        />
+      )}
+
       <SvoOccurrenceWorkflowDialog
         key={workflow.detail?.id ?? 'closed'}
         open={detailDialogOpen}
         detail={workflow.detail}
-        canWrite={canWrite}
+        canWrite={canConfirm}
         confirming={workflow.confirming}
         confirmationError={workflow.confirmationError}
         confirmationBlocked={workflow.confirmationBlocked}

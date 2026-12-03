@@ -7,7 +7,7 @@ import PageHeader from '../components/ui/PageHeader'
 import StateFeedback from '../components/ui/StateFeedback'
 import { useAuth } from '../auth/useAuth'
 import { hasPermission } from '../auth/access'
-import { AuditAccessDenied, AuditRequestError, AUDIT_MAX_PERIOD_DAYS, AUDIT_TIME_ZONE, nextCivilDate, readAuditHistory, readAuditLogs, validateAuditFilters } from '../services/auditLogs'
+import { AuditAccessDenied, AuditRequestError, AUDIT_MAX_PERIOD_DAYS, AUDIT_TIME_ZONE, isAuditIdentifier, nextCivilDate, readAuditHistory, readAuditLogs, validateAuditFilters } from '../services/auditLogs'
 import type { AuditEntityType, AuditFilters, AuditHistoryEntry, AuditHistoryPage, AuditLog, AuditPage } from '../services/auditLogs'
 
 const empty: AuditFilters = { from: '', to: '', userId: '', operation: '', table: '', recordId: '' }
@@ -78,10 +78,6 @@ function isAuditEntityType(value: string | null): value is AuditEntityType {
   return auditEntities.some((entity) => entity.value === value)
 }
 
-function isRecordId(value: string): boolean {
-  return /^[1-9]\d{0,18}$/.test(value)
-}
-
 /** Consulta somente leitura. O servidor é responsável pelas permissões e pela máscara dos detalhes. */
 export default function AuditLogsPage() {
   const { api, session } = useAuth()
@@ -91,7 +87,7 @@ export default function AuditLogsPage() {
   const linkedEntity = searchParams.get('entityType')
   const deepLinkEntity = isAuditEntityType(linkedEntity) ? linkedEntity : null
   const linkedRecordId = searchParams.get('recordId') ?? ''
-  const validDeepLink = searchParams.get('tab') === 'record' && deepLinkEntity !== null && isRecordId(linkedRecordId)
+  const validDeepLink = searchParams.get('tab') === 'record' && deepLinkEntity !== null && isAuditIdentifier(linkedRecordId)
   const theme = useTheme()
   const id = useId()
   const [draft, setDraft] = useState(empty)
@@ -99,8 +95,9 @@ export default function AuditLogsPage() {
   const [result, setResult] = useState<Result>({ kind: 'loading' })
   const [selected, setSelected] = useState<AuditLog | null>(null)
   const [filterError, setFilterError] = useState<ReturnType<typeof validateAuditFilters>>(null)
-  const [view, setView] = useState<'operations' | 'record'>(() =>
+  const [preferredView, setView] = useState<'operations' | 'record'>(() =>
     (searchParams.get('tab') === 'record' && canReadHistory) || (!canReadOperations && canReadHistory) ? 'record' : 'operations')
+  const view = canReadOperations && canReadHistory ? preferredView : canReadHistory ? 'record' : 'operations'
   const [historyDraft, setHistoryDraft] = useState<HistoryDraft>(() => ({
     entityType: deepLinkEntity ?? 'vehicle',
     recordId: linkedRecordId,
@@ -163,7 +160,7 @@ export default function AuditLogsPage() {
     } else {
       const record = historyQuery ?? historyDraft
       params.set('tab', 'record')
-      if (isRecordId(record.recordId)) {
+      if (isAuditIdentifier(record.recordId)) {
         params.set('entityType', record.entityType)
         params.set('recordId', record.recordId)
       } else {
@@ -312,9 +309,9 @@ export default function AuditLogsPage() {
           </Stack>
         </>}
       </>}
-      <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} aria-labelledby={id + '-detail'} fullWidth>
+      <Dialog open={canReadOperations && Boolean(selected)} onClose={() => setSelected(null)} aria-labelledby={id + '-detail'} fullWidth>
         <DialogTitle id={id + '-detail'}>Detalhes do registro {selected?.id}</DialogTitle>
-        {selected && (
+        {canReadOperations && selected && (
           <DialogContent sx={{ overflowWrap: 'anywhere' }}>
             <Box component="dl">
               {[
@@ -336,9 +333,9 @@ export default function AuditLogsPage() {
         )}
         <DialogActions><Button autoFocus color="inherit" onClick={() => setSelected(null)}>Fechar</Button></DialogActions>
       </Dialog>
-      <Dialog open={Boolean(selectedHistory)} onClose={() => setSelectedHistory(null)} aria-labelledby={id + '-history-detail'} fullWidth>
+      <Dialog open={canReadHistory && Boolean(selectedHistory)} onClose={() => setSelectedHistory(null)} aria-labelledby={id + '-history-detail'} fullWidth>
         <DialogTitle id={id + '-history-detail'}>Detalhes do evento {selectedHistory?.id}</DialogTitle>
-        {selectedHistory && <DialogContent sx={{ overflowWrap: 'anywhere' }}>
+        {canReadHistory && selectedHistory && <DialogContent sx={{ overflowWrap: 'anywhere' }}>
           <Box component="dl">
             {[
               ['Data do evento', formatDate(selectedHistory.occurredAt)],

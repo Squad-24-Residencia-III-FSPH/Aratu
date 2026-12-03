@@ -18,6 +18,7 @@ import { FINES_PATH } from '../fines/fineTypes.ts'
 import { VEHICLE_DOCUMENTS_PATH } from '../vehicleDocuments/vehicleDocumentTypes.ts'
 
 export type SidebarIconName =
+  | 'newRequest' | 'analyzeRequests' | 'svoRequests' | 'svoTracking' | 'tripAgenda'
   | 'home'
   | 'users'
   | 'permissions'
@@ -40,7 +41,8 @@ export type SidebarIconName =
 export interface SidebarMenuItem {
   label: string
   icon: SidebarIconName
-  behavior: 'link'
+  action?: 'open-request'
+  behavior: 'link' | 'action'
   path?: string
 }
 
@@ -51,6 +53,8 @@ export interface SidebarMenuSection {
 }
 
 export interface SidebarNavigation {
+  primaryAction?: SidebarMenuItem
+  footerItems?: SidebarMenuItem[]
   topItems: SidebarMenuItem[]
   sections: SidebarMenuSection[]
   mobileItems: SidebarMenuItem[]

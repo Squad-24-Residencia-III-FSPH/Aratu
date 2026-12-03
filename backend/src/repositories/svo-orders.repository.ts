@@ -1,10 +1,21 @@
 import type { PoolClient } from 'pg'
 import { SVO_ORDER_OCCUPYING_STATUSES } from '../types/svo-order.types'
-import type { NewSvoOrder, OpenSvoOrderEvent, SvoOrderRecord, SvoTeamSnapshot, SvoDispatchTeamCandidate } from '../types/svo-order.types'
+import type {
+  NewSvoOrder, OpenSvoOrderEvent, SvoDispatchCandidateVehicleRow,
+  SvoOrderRecord, SvoTeamSnapshot, SvoDispatchTeamCandidate,
+} from '../types/svo-order.types'
 import type {
   SvoOrderState, SvoOrderReadRow, SvoOrderDetailRow, SvoOrderMembership,
   SvoOrderStatus, SvoOrderTransition, SvoOrderStatusEvent,
 } from '../types/svo-order.types'
+
+const DISPATCH_VEHICLE_ELIGIBILITY_SQL = `v.status = 'AVAILABLE' AND v.operation_type = 'SVO' AND 'BODY' = ANY(v.categories)
+          AND v.body_limit > 0
+          AND NOT EXISTS (SELECT 1 FROM fleet.maintenance_orders m WHERE m.vehicle_id = v.id
+            AND m.blocks_vehicle = true AND m.status IN ('OPEN', 'IN_PROGRESS'))
+          AND NOT EXISTS (SELECT 1 FROM trip.trips t WHERE t.vehicle_id = v.id
+            AND (t.status = 'IN_PROGRESS' OR (t.status = 'SCHEDULED'
+              AND t.scheduled_start <= $1 AND t.scheduled_end > $1)))`
 
 export interface SvoOrdersRepositoryContract {
   findByOccurrenceId(id: string, client: PoolClient): Promise<{ id: string; teamId: string; vehicleId: string } | null>
@@ -19,6 +30,7 @@ export interface SvoOrdersRepositoryContract {
   updateStatus(order: SvoOrderState, status: SvoOrderTransition, time: Date, client: PoolClient): Promise<boolean>
   updateResult(after: SvoOrderState, expectedRevision: number, time: Date, client: PoolClient): Promise<boolean>
   createStatusEvent(event: SvoOrderStatusEvent, client: PoolClient): Promise<void>
+  listEligibleVehiclesForDispatch(time: Date, client: PoolClient): Promise<SvoDispatchCandidateVehicleRow[]>
   lockEligibleDispatchTeams(time: Date, client: PoolClient): Promise<void>
   rankDispatchTeams(time: Date, client: PoolClient): Promise<SvoDispatchTeamCandidate[]>
   listDispatchVehicleIds(time: Date, client: PoolClient): Promise<string[]>
@@ -215,16 +227,35 @@ export class SvoOrdersRepository implements SvoOrdersRepositoryContract {
     return result.rows
   }
 
+  /**
+   * Consulta viaturas disponíveis para operação SVO e transporte de corpos sem
+   * manutenção impeditiva ativa, incluindo a contagem de ordens que ocupam vaga.
+   */
+  async listEligibleVehiclesForDispatch(time: Date, client: PoolClient): Promise<SvoDispatchCandidateVehicleRow[]> {
+    const result = await client.query<SvoDispatchCandidateVehicleRow>(
+      `SELECT v.id::text AS id,
+              v.license_plate AS plate,
+              v.brand,
+              v.model,
+              v.body_limit AS "bodyLimit",
+              (
+                SELECT count(o.id)::integer
+                  FROM svo.execution_orders o
+                 WHERE o.vehicle_id = v.id
+                   AND o.status = ANY($2::text[])
+              ) AS "occupyingOrders"
+         FROM fleet.vehicles v
+        WHERE ${DISPATCH_VEHICLE_ELIGIBILITY_SQL}
+        ORDER BY v.license_plate ASC, v.id ASC`,
+      [time, SVO_ORDER_OCCUPYING_STATUSES],
+    )
+    return result.rows
+  }
+
   async listDispatchVehicleIds(time: Date, client: PoolClient): Promise<string[]> {
     const result = await client.query<{ id: string }>(
       `SELECT v.id::text AS id FROM fleet.vehicles v
-        WHERE v.status = 'AVAILABLE' AND v.operation_type = 'SVO' AND 'BODY' = ANY(v.categories)
-          AND v.body_limit > 0
-          AND NOT EXISTS (SELECT 1 FROM fleet.maintenance_orders m WHERE m.vehicle_id = v.id
-            AND m.blocks_vehicle = true AND m.status IN ('OPEN', 'IN_PROGRESS'))
-          AND NOT EXISTS (SELECT 1 FROM trip.trips t WHERE t.vehicle_id = v.id
-            AND (t.status = 'IN_PROGRESS' OR (t.status = 'SCHEDULED'
-              AND t.scheduled_start <= $1 AND t.scheduled_end > $1)))
+        WHERE ${DISPATCH_VEHICLE_ELIGIBILITY_SQL}
         ORDER BY v.id`, [time],
     )
     return result.rows.map(({ id }) => id)

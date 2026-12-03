@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express'
-import { DriverServiceError } from '../types/driver.types'
+import { hasPermission } from '../middlewares/rbac.middleware'
+import { DRIVER_HISTORY_PERMISSIONS, DriverServiceError } from '../types/driver.types'
 import type {
   ChangeDriverStatusInput,
   CreateDriverInput,
@@ -54,8 +55,20 @@ export function createDriversController(service: DriversService) {
       return respondWithDomainErrors(res, next, () => service.listDrivers(filters))
     },
 
+    listEligibleAccounts(req: Request, res: Response, next: NextFunction): Promise<void> {
+      const driverId = typeof req.query.driverId === 'string' && req.query.driverId.trim()
+        ? req.query.driverId.trim()
+        : undefined
+      return respondWithDomainErrors(res, next, () => service.listEligibleAccounts(driverId))
+    },
+
     getById(req: Request, res: Response, next: NextFunction): Promise<void> {
-      return respondWithDomainErrors(res, next, () => service.getDriver(String(req.params.id)))
+      const canReadHistory = DRIVER_HISTORY_PERMISSIONS.every((permission) => hasPermission(req.usuario, permission))
+      return respondWithDomainErrors(res, next, () => service.getDriverDetails(String(req.params.id), canReadHistory))
+    },
+
+    listEvents(req: Request, res: Response, next: NextFunction): Promise<void> {
+      return respondWithDomainErrors(res, next, () => service.listDriverEvents(String(req.params.id)))
     },
 
     /** Retorna uma página da história imutável do motorista. */

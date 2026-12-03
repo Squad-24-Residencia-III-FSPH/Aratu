@@ -49,6 +49,7 @@ export function createVehiclesController(service: VehiclesService) {
         ...(typeof req.query.operationType === 'string'
           ? { operationType: req.query.operationType as NonNullable<VehicleFilters['operationType']> }
           : {}),
+        ...(typeof req.query.vehicleType === 'string' ? { vehicleType: req.query.vehicleType.trim() } : {}),
         ...(typeof req.query.search === 'string' ? { search: req.query.search } : {}),
         ...(typeof req.query.view === 'string' ? { view: req.query.view as NonNullable<VehicleFilters['view']> } : {}),
         ...(req.query.page !== undefined ? { page: queryInteger(req.query.page) } : {}),

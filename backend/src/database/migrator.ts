@@ -100,6 +100,13 @@ export class DatabaseMigrator {
         );
       `);
 
+      // A branch de QA publicou o snapshot de setor com a mesma versão usada por viagens diretas.
+      // Reidentifica apenas o registro dessa migração, preservando a data de aplicação.
+      await client.query(`
+        UPDATE schema_migrations SET version = '202611240004'
+        WHERE version = '202611240003' AND name = 'add_requester_sector_snapshot';
+      `);
+
       // 2. Consultar versões já registradas no banco de dados
       const appliedRes = await client.query<{ version: string }>(
         'SELECT version FROM schema_migrations ORDER BY version ASC;'

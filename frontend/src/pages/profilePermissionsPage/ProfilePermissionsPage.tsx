@@ -327,7 +327,10 @@ export default function ProfilePermissionsPage() {
         title="Perfis de acesso"
         eyebrow="Administração"
         description="Combine permissões existentes entre módulos e controle a página inicial de cada perfil."
-        actions={canManage ? <Button variant="contained" startIcon={<Add aria-hidden="true" />} onClick={openCreate} sx={{ minHeight: 44, textTransform: 'none' }}>Novo perfil</Button> : undefined}
+        actions={<>
+          {hasPermission(session, 'users:read') && <Button component="a" href="#/administracao/usuarios">Atribuir perfil em Usuários</Button>}
+          {canManage && <Button variant="contained" startIcon={<Add aria-hidden="true" />} onClick={openCreate} sx={{ minHeight: 44, textTransform: 'none' }}>Novo perfil</Button>}
+        </>}
       />
 
       {!canRead && <StateFeedback kind="forbidden" title="Acesso restrito" description="Seu perfil não pode consultar os perfis de acesso." />}

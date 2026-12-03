@@ -141,6 +141,7 @@ export function buildVehiclesQuery(filters: VehicleFilters): string {
   if (filters.category) params.set('category', filters.category)
   if (filters.operationType) params.set('operationType', filters.operationType)
   if (filters.view) params.set('view', filters.view)
+  if (filters.vehicleType?.trim()) params.set('vehicleType', filters.vehicleType.trim())
   if (filters.search?.trim()) params.set('search', filters.search.trim())
   if (filters.page !== undefined) params.set('page', String(filters.page))
   if (filters.pageSize !== undefined) params.set('pageSize', String(filters.pageSize))

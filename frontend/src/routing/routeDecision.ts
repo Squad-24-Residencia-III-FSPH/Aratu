@@ -21,11 +21,14 @@ import { FINES_PATH } from '../fines/fineTypes.ts'
 import { VEHICLE_DOCUMENTS_PATH } from '../vehicleDocuments/vehicleDocumentTypes.ts'
 import { REQUEST_ANALYSIS_PATH } from '../requests/requestAccess.ts'
 
+export const SOLICITANTE_ALIAS_PATH = '/minhas-solicitacoes'
+export const AUDIT_LOGS_ALIAS_PATH = '/audit-logs'
+
 type RouteDecision =
   | { kind: 'login' }
   | { kind: 'reports'; profile: Profile | null }
   | { kind: 'audit'; profile: Profile | null }
-  | { kind: 'redirect'; to: string }
+  | { kind: 'redirect'; to: string; preserveSearch?: boolean }
   | { kind: 'home'; profile: Profile | null }
   | { kind: 'users'; profile: Profile | null }
   | { kind: 'dashboard'; profile: Profile | null }
@@ -59,7 +62,9 @@ export function resolveRoute(session: AuthSession | null, path: string, now = Da
 
   const profile = resolveProfile(session.perfil)
   const home = authorizedHomePath(session)
-  if (path === '/inicio' || path === '/minhas-solicitacoes') return { kind: 'redirect', to: home }
+  if (path === SOLICITANTE_ALIAS_PATH && hasAnyPermission(session, ['requests:read:own', 'requests:create'])) return { kind: 'redirect', to: PROFILE_HOMES.SOLICITANTE.path, preserveSearch: true }
+  if (path === AUDIT_LOGS_ALIAS_PATH && hasAnyPermission(session, ['audit:read', 'audit:history:read'])) return { kind: 'redirect', to: AUDIT_PATH, preserveSearch: true }
+  if (path === '/inicio' || path === SOLICITANTE_ALIAS_PATH) return { kind: 'redirect', to: home }
 
   if (path === PROFILE_HOMES.ADMINISTRADOR.path && permitted(session, 'users:read')) return { kind: 'users', profile }
   if (path === PROFILE_PERMISSIONS_PATH && hasAnyPermission(session, ['profiles:read', 'profiles:manage'])) {
@@ -90,6 +95,8 @@ export function resolveRoute(session: AuthSession | null, path: string, now = Da
     return hasAnyPermission(session, ['svo:orders:read:all', 'svo:orders:manage'])
       ? { kind: 'svo-orders', profile } : { kind: 'redirect', to: home }
   }
+  if (path === '/vehicle-documents' && permitted(session, 'vehicle-documents:read')) return {kind: 'redirect', to: VEHICLE_DOCUMENTS_PATH, preserveSearch: true}
+  if (path === '/multas' && permitted(session, 'fines:read')) return {kind: 'redirect', to: FINES_PATH, preserveSearch: true}
   if (path === VEHICLE_DOCUMENTS_PATH) {
     return permitted(session, 'vehicle-documents:read') ? { kind: 'vehicle-documents', profile } : { kind: 'redirect', to: home }
   }

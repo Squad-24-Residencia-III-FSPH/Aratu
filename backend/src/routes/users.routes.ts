@@ -17,6 +17,8 @@ export function createUsersRouter(
   const authenticate = createAuthMiddleware(jwtConfig.secret)
   const currentUser = createCurrentUserMiddleware(users)
   router.get('/', authenticate, currentUser, authorizePermissions('users:read'), controller.list)
+  router.get('/sectors', authenticate, currentUser, authorizePermissions('users:read'), controller.listSectors)
+  router.post('/sectors', authenticate, currentUser, authorizePermissions(['users:read', 'users:create']), controller.createSector)
   router.get('/:id', authenticate, currentUser, authorizePermissions('users:read'), controller.getById)
   router.post('/', authenticate, currentUser, authorizePermissions('users:create'), controller.create)
   router.put('/:id', authenticate, currentUser, authorizePermissions('users:update'), controller.update)

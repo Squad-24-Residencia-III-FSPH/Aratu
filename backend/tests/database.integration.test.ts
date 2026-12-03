@@ -507,6 +507,9 @@ test('IT16: rollbacks (.down.sql) das 3 novas migrations do schema fleet restaur
   const pool = getTestPool()
   const downFiles = [
     '202611260001_defer_request_service_to_scheduling.down.sql',
+    '202611300002_index_vehicle_type_search.down.sql',
+    '202611300001_create_sectors_and_user_links.down.sql',
+    '202611240004_add_requester_sector_snapshot.down.sql',
     '202611240003_allow_direct_trips.down.sql',
     '202611240002_svo_automatic_dispatch.down.sql',
     '202611240001_extend_trip_requests_for_corrections.down.sql',
@@ -1043,6 +1046,9 @@ test('IT21: rollbacks (.down.sql) das migrations 202610280005 e 202610280004 e r
   const pool = getTestPool()
   const downFiles = [
     '202611260001_defer_request_service_to_scheduling.down.sql',
+    '202611300002_index_vehicle_type_search.down.sql',
+    '202611300001_create_sectors_and_user_links.down.sql',
+    '202611240004_add_requester_sector_snapshot.down.sql',
     '202611240003_allow_direct_trips.down.sql',
     '202611240002_svo_automatic_dispatch.down.sql',
     '202611240001_extend_trip_requests_for_corrections.down.sql',
@@ -1523,6 +1529,9 @@ test('IT26: rollbacks (.down.sql) das migrations 202610280008, 202610280007 e 20
   const pool = getTestPool()
   const downFiles = [
     '202611260001_defer_request_service_to_scheduling.down.sql',
+    '202611300002_index_vehicle_type_search.down.sql',
+    '202611300001_create_sectors_and_user_links.down.sql',
+    '202611240004_add_requester_sector_snapshot.down.sql',
     '202611240003_allow_direct_trips.down.sql',
     '202611240002_svo_automatic_dispatch.down.sql',
     '202611240001_extend_trip_requests_for_corrections.down.sql',

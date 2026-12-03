@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { createDriversController } from '../controllers/drivers.controller'
 import { createAuthMiddleware, createCurrentUserMiddleware } from '../middlewares/auth.middleware'
 import { authorizePermissions } from '../middlewares/rbac.middleware'
+import { DRIVER_HISTORY_PERMISSIONS } from '../types/driver.types'
 import type { JwtConfig } from '../types/auth'
 import type { DriversService } from '../services/drivers.service'
 import type { UsersRepositoryContract } from '../repositories/users.repository'
@@ -18,9 +19,11 @@ export function createDriversRouter(
   const authenticate = createAuthMiddleware(jwtConfig.secret)
   const currentUser = createCurrentUserMiddleware(users)
   router.get('/', authenticate, currentUser, authorizePermissions('drivers:read'), controller.list)
+  router.get('/eligible-accounts', authenticate, currentUser, authorizePermissions('users:read'), controller.listEligibleAccounts)
+  router.get('/:id/events', authenticate, currentUser, authorizePermissions(DRIVER_HISTORY_PERMISSIONS), controller.listEvents)
   router.get('/:id', authenticate, currentUser, authorizePermissions('drivers:read'), controller.getById)
   router.get('/:id/history', authenticate, currentUser,
-    authorizePermissions(['audit:history:read', 'drivers:history:read', 'drivers:read']), controller.history)
+    authorizePermissions(DRIVER_HISTORY_PERMISSIONS), controller.history)
   router.post('/', authenticate, currentUser, authorizePermissions('drivers:create'), controller.create)
   router.put('/:id', authenticate, currentUser, authorizePermissions('drivers:update'), controller.update)
   router.patch('/:id/status', authenticate, currentUser,

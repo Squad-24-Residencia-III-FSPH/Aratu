@@ -7,6 +7,7 @@ import {
   DEFAULT_EXECUTION_REASONS,
   DEFAULT_SCHEDULING_REASON,
   DirectTripContext,
+  MAX_PASSENGERS,
   SCHEDULING_STATUSES,
   TRIP_STATUSES,
   TripServiceError,
@@ -30,13 +31,12 @@ import type {
 } from '../types/trip.types'
 import type { FuelingsRepositoryContract } from '../repositories/fuelings.repository'
 import type { TripsRepositoryContract } from '../repositories/trips.repository'
-import { parsePeriod } from './availability.service'
+import { parsePeriod, requiresSeatCapacity, resolveRequiredPassengers } from './availability.service'
 import type { AvailabilityService } from './availability.service'
 
 const ID_PATTERN = /^[1-9]\d*$/
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MAX_ODOMETER_KM = 2_147_483_647
-const MAX_PASSENGERS = 2_147_483_647
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const MISSING_EVIDENCE_MESSAGE = 'Viagem sem evidências do odômetro não pode ser confirmada'
 const IN_PROGRESS_CONFLICT_MESSAGE = 'Já existe viagem em andamento com este veículo ou motorista.'
@@ -48,6 +48,7 @@ const REASON_LABELS: Readonly<Record<AvailabilityReason, string>> = {
   CONFLICT: 'já tem viagem no período',
   MAINTENANCE: 'está em manutenção',
   INCOMPATIBLE: 'não atende ao tipo de serviço da solicitação',
+  CAPACITY_EXCEEDED: 'não comporta a quantidade de passageiros da solicitação',
   INACTIVE: 'está inativo',
   AWAY: 'está afastado',
   CNH_EXPIRED: 'tem CNH vencida antes do fim da viagem',
@@ -208,12 +209,21 @@ export class TripsService {
           throw new TripServiceError(400, 'A conferência especial só pode ser registrada quando a solicitação informar uma necessidade especial.')
         }
 
-        const vehicle = await this.availability.assessVehicle(vehicleId, serviceId, period, client)
+        const requiredPassengers = resolveRequiredPassengers(request.passengers)
+        const vehicle = await this.availability.assessVehicle(
+          vehicleId,
+          serviceId,
+          period,
+          client,
+          requiredPassengers,
+        )
         if (!vehicle) throw new TripServiceError(404, 'Veículo não encontrado.')
-        if (request.passengers > vehicle.seats) {
-          throw new TripServiceError(422,
-            `O veículo comporta ${vehicle.seats} passageiros, mas a solicitação informa ${request.passengers}.`,
-            'INSUFFICIENT_CAPACITY')
+        if (requiresSeatCapacity(vehicle) && requiredPassengers > vehicle.seats) {
+          throw new TripServiceError(
+            422,
+            `O veículo comporta ${vehicle.seats} passageiros, mas a solicitação informa ${requiredPassengers}.`,
+            'INSUFFICIENT_CAPACITY',
+          )
         }
         const driver = await this.availability.assessDriver(driverId, period, client)
         if (!driver) throw new TripServiceError(404, 'Motorista não encontrado.')

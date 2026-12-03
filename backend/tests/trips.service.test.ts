@@ -40,7 +40,7 @@ function setup(options: {
   let currentRequest = request
   const vehicle = options.vehicle === null ? null : {
     id: '1', licensePlate: 'ABC1234', brand: null, model: null, categories: ['PASSENGER' as const],
-    seats: 4, bodyLimit: 0, status: 'AVAILABLE' as const, compatible: true, hasConflict: false, ...options.vehicle,
+    seats: 4, bodyLimit: 0, operationType: 'ADMINISTRATIVE' as const, status: 'AVAILABLE' as const, compatible: true, hasConflict: false, ...options.vehicle,
   }
   const driver = options.driver === null ? null : {
     id: '7', name: 'Motorista Fictício', cnhCategory: 'D' as const, cnhExpiresAt: '2099-12-31',
@@ -53,6 +53,9 @@ function setup(options: {
   const availabilityRepository: AvailabilityRepositoryContract = {
     async findRequestForAvailability() { return null },
     async serviceExists(): Promise<boolean> { return true },
+    async findRequestPassengers(): Promise<{ passengers: number | null } | null> {
+      return request ? { passengers: request.passengers ?? null } : null
+    },
     async listVehicleFacts(): Promise<VehicleAvailabilityFacts[]> { return vehicle ? [vehicle] : [] },
     async listDriverFacts(): Promise<DriverAvailabilityFacts[]> { return driver ? [driver] : [] },
     async lockVehicle(): Promise<boolean> { events.push('lock:vehicle'); return vehicle !== null },
@@ -175,6 +178,55 @@ test('indisponibilidade de cadastro retorna 422 e prevalece sobre o conflito', a
 test('veículo ou motorista inexistente retorna 404', async () => {
   await assert.rejects(scheduleTrip(setup({ vehicle: null }).service), domainError(404, 'Veículo'))
   await assert.rejects(scheduleTrip(setup({ driver: null }).service), domainError(404, 'Motorista'))
+})
+
+test('lotação no agendamento: bloqueia excesso/zero com 422 e aceita igualdade, legado e exceção SVO/carga', async () => {
+  await assert.rejects(
+    setup({
+      request: { ...pendingRequest, passengers: 3 },
+      vehicle: { seats: 2 },
+    }).service.scheduleTrip(input, manager.id, IDEMPOTENCY_KEY),
+    domainError(422, 'passageiros'),
+  )
+
+  await assert.rejects(
+    setup({
+      request: { ...pendingRequest, passengers: 0 },
+      vehicle: { seats: 0, categories: ['PASSENGER'], operationType: 'ADMINISTRATIVE' },
+    }).service.scheduleTrip(input, manager.id, IDEMPOTENCY_KEY),
+    domainError(422, 'passageiros'),
+  )
+
+  await assert.rejects(
+    setup({
+      request: { ...pendingRequest, passengers: null },
+      vehicle: { seats: 0, categories: ['OTHER'], operationType: 'ADMINISTRATIVE' },
+    }).service.scheduleTrip(input, manager.id, IDEMPOTENCY_KEY),
+    domainError(422, 'passageiros'),
+  )
+
+  const exactFit = setup({
+    request: { ...pendingRequest, passengers: 4 },
+    vehicle: { seats: 4 },
+  })
+  const tripExact = await exactFit.service.scheduleTrip(input, manager.id, IDEMPOTENCY_KEY)
+  assert.equal(tripExact.trip.status, 'SCHEDULED')
+  assert.equal(exactFit.created[0]?.vehicleSnapshot.seats, 4)
+
+  const svoBody = setup({
+    request: { ...pendingRequest, passengers: 2 },
+    vehicle: { seats: 0, categories: ['BODY'], operationType: 'SVO' },
+  })
+  const tripSvo = await svoBody.service.scheduleTrip(input, manager.id, IDEMPOTENCY_KEY)
+  assert.equal(tripSvo.trip.status, 'SCHEDULED')
+
+  await assert.rejects(
+    setup({
+      request: { ...pendingRequest, passengers: 2 },
+      vehicle: { seats: 1, categories: ['PASSENGER', 'BODY'], operationType: 'SVO' },
+    }).service.scheduleTrip(input, manager.id, IDEMPOTENCY_KEY),
+    domainError(422, 'passageiros'),
+  )
 })
 
 test('agendamento impede lotação acima da capacidade e devolve o código estável', async () => {

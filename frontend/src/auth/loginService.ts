@@ -3,6 +3,7 @@ import { SESSION_EXPIRED, tokenExpiresAt } from './token.ts'
 
 export const SERVICE_UNAVAILABLE = 'Serviço temporariamente indisponível'
 export const INVALID_CREDENTIALS = 'E-mail ou senha inválidos'
+export const CURRENT_USER_PATH = '/auth/me'
 
 export interface LoginOptions {
   signal?: AbortSignal
@@ -69,7 +70,9 @@ export function parseLoginResponse(data: unknown): AuthSession {
   if (!expiresAt) throw new Error(SERVICE_UNAVAILABLE)
   if (expiresAt <= Date.now()) throw new Error(SESSION_EXPIRED)
   const session: AuthSession = { token, nome, perfil }
-  if ('profileId' in data && 'profileName' in data
+  const storedProfile = parseProfileContext('profile' in data ? data.profile : undefined)
+  if (storedProfile?.code === perfil) session.profile = storedProfile
+  else if ('profileId' in data && 'profileName' in data
     && typeof data.profileId === 'string' && /^[1-9]\d*$/.test(data.profileId)
     && typeof data.profileName === 'string' && data.profileName.trim()) {
     session.profile = { id: data.profileId, code: perfil, displayName: data.profileName.trim(), revision: 1 }
@@ -130,7 +133,7 @@ export async function getCurrentUser(
     let response: Response
     let data: unknown
     try {
-      response = await fetcher(baseUrl.replace(/\/+$/, '') + '/auth/me', {
+      response = await fetcher(baseUrl.replace(/\/+$/, '') + CURRENT_USER_PATH, {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
         signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
         cache: 'no-store',
@@ -146,29 +149,34 @@ export async function getCurrentUser(
         : SERVICE_UNAVAILABLE
       throw new AuthIdentityError(statusMessage, response.status)
     }
-    if (typeof data !== 'object' || data === null || !('id' in data) || !('nome' in data) || !('perfil' in data)) {
-      throw new AuthIdentityError(SERVICE_UNAVAILABLE)
-    }
-    const { id, nome, perfil } = data
-    const normalizedId = typeof id === 'string' && /^[1-9]\d*$/.test(id)
-      ? id
-      : typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : null
-    if (!normalizedId || typeof nome !== 'string' || !nome.trim()
-      || typeof perfil !== 'string' || !perfil.trim()) {
-      throw new AuthIdentityError(SERVICE_UNAVAILABLE)
-    }
-    const identity: AuthenticatedIdentity = { id: normalizedId, nome: nome.trim(), perfil }
-    const profile = parseProfileContext('profile' in data ? data.profile : undefined)
-    if (profile) identity.profile = profile
-    if ('permissions' in data && Array.isArray(data.permissions)
-      && data.permissions.every((permission) => typeof permission === 'string')) {
-      identity.permissions = [...data.permissions]
-    }
-    if ('homePath' in data && (typeof data.homePath === 'string' || data.homePath === null)) {
-      identity.homePath = data.homePath
-    }
-    return identity
+    return parseAuthenticatedIdentity(data)
   } finally {
     clearTimeout(timeout)
   }
+}
+
+/** Valida a identidade devolvida por `GET /auth/me` antes de atualizar a sessão. */
+export function parseAuthenticatedIdentity(data: unknown): AuthenticatedIdentity {
+  if (typeof data !== 'object' || data === null || !('id' in data) || !('nome' in data) || !('perfil' in data)) {
+    throw new AuthIdentityError(SERVICE_UNAVAILABLE)
+  }
+  const { id, nome, perfil } = data
+  const normalizedId = typeof id === 'string' && /^[1-9]\d*$/.test(id)
+    ? id
+    : typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? String(id) : null
+  if (!normalizedId || typeof nome !== 'string' || !nome.trim()
+    || typeof perfil !== 'string' || !perfil.trim()) {
+    throw new AuthIdentityError(SERVICE_UNAVAILABLE)
+  }
+  const identity: AuthenticatedIdentity = { id: normalizedId, nome: nome.trim(), perfil }
+  const profile = parseProfileContext('profile' in data ? data.profile : undefined)
+  if (profile) identity.profile = profile
+  if ('permissions' in data && Array.isArray(data.permissions)
+    && data.permissions.every((permission) => typeof permission === 'string')) {
+    identity.permissions = [...data.permissions]
+  }
+  if ('homePath' in data && (typeof data.homePath === 'string' || data.homePath === null)) {
+    identity.homePath = data.homePath
+  }
+  return identity
 }

@@ -208,7 +208,7 @@ test('edição envia campos atualizados e a revisão retornada pela consulta', a
   assert.ok(await screen.findByText('Motorista atualizado com sucesso.'))
 })
 
-test('gestor não recebe seletor de contas, administrador recebe e pode carregá-las', async () => {
+test('gestor sem permissão de consultar usuários não vê o seletor de contas', async () => {
   const seen = []
   const api = async (path) => {
     seen.push(path)
@@ -221,11 +221,13 @@ test('gestor não recebe seletor de contas, administrador recebe e pode carregá
   assert.equal(screen.queryByLabelText('Conta de usuário vinculada (opcional)'), null)
   assert.equal(seen.some((path) => path.startsWith('/users?')), false)
   unmount()
+  seen.length = 0
   renderPage(api, 'ADMINISTRADOR')
   await screen.findByText('Nenhum motorista cadastrado')
   await userEvent.setup().click(screen.getByRole('button', { name: 'Cadastrar motorista' }))
   assert.ok(await screen.findByRole('combobox', { name: 'Conta de usuário vinculada (opcional)' }))
-  await waitFor(() => assert.ok(seen.some((path) => path.startsWith('/users?'))))
+  await waitFor(() => assert.ok(seen.includes('/drivers/eligible-accounts')))
+  assert.equal(seen.some((path) => path.startsWith('/users?')), false)
 })
 
 test('limpar filtros refaz a consulta e volta a exibir a lista completa', async () => {

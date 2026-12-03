@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { sanitizeCpfFromMessage } from './driverFormHelper'
+import EntityHistoryDialog from '../../components/ui/EntityHistoryDialog'
+import { listDriverHistory } from '../../services/entityHistoryService'
+import { useCallback, useLayoutEffect, useRef, useEffect, useMemo, useState } from 'react'
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Stack, Typography } from '@mui/material'
 import PersonAddAlt1 from '@mui/icons-material/PersonAddAlt1'
 import EditOutlined from '@mui/icons-material/EditOutlined'
@@ -19,7 +22,7 @@ import { cnhValidity, formatIsoDate } from '../../drivers/driverForm'
 import { DRIVER_STATUS_LABELS, DRIVER_STATUS_OPTIONS, DRIVER_STATUS_TONES } from '../../drivers/driverStatus'
 import { CNH_CATEGORIES } from '../../drivers/driverTypes'
 import type { Driver, DriverStatus, DriverPage } from '../../drivers/driverTypes'
-import { getDriver, listDriverPage, listDrivers } from '../../services/driversService'
+import { getDriver, listDriverPage } from '../../services/driversService'
 import DriverDetailsDialog from './DriverDetailsDialog'
 import DriverFormDialog from './DriverFormDialog'
 import DriverStatusDialog from './DriverStatusDialog'
@@ -46,7 +49,6 @@ export default function DriversPage() {
   const canLinkAccount = hasPermission(session, 'users:read')
   const reportedBy = session?.nome ?? ''
   const [drivers, setDrivers] = useState<DriverPage | null>(null)
-  const [linkDrivers, setLinkDrivers] = useState<Driver[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [refreshToken, setRefreshToken] = useState(0)
@@ -58,7 +60,33 @@ export default function DriversPage() {
   const [formDialog, setFormDialog] = useState<FormDialogState | null>(null)
   const [statusDialog, setStatusDialog] = useState<StatusDialogState | null>(null)
   const [details, setDetails] = useState<{ driver: Driver | null; loading: boolean; error: string } | null>(null)
+  const [historyDriver, setHistoryDriver] = useState<Driver | null>(null)
+  const loadDriverHistory = useCallback((historyPage: number) => {
+    if (!historyDriver) return Promise.reject(new Error('Selecione um motorista para consultar o histórico.'))
+    return listDriverHistory(api, historyDriver.id, historyPage)
+  }, [api, historyDriver])
   const [notice, setNotice] = useState('')
+
+  const detailsSeqRef = useRef(0)
+  const detailsRequestRef = useRef<{ id: number; controller: AbortController } | null>(null)
+  const previousTitleRef = useRef<string | null>(null)
+
+  useLayoutEffect(() => {
+    previousTitleRef.current = document.title
+  }, [])
+
+  useEffect(() => {
+    const previousTitle = previousTitleRef.current ?? document.title
+    document.title = 'Motoristas — Aratu'
+    return () => {
+      document.title = previousTitle
+    }
+  }, [])
+
+  useEffect(() => () => {
+    detailsRequestRef.current?.controller.abort()
+    detailsRequestRef.current = null
+  }, [])
 
   const filtersActive = Boolean(search.trim() || view !== 'operational' || statusFilter || categoryFilter)
   const statusOptions = DRIVER_STATUS_OPTIONS
@@ -81,15 +109,6 @@ export default function DriversPage() {
     return () => { current = false }
   }, [allowed, api, filters, refreshToken])
 
-  useEffect(() => {
-    if (!canLinkAccount) return
-    let current = true
-    void listDrivers(api)
-      .then((result) => { if (current) setLinkDrivers(result) })
-      .catch(() => { if (current) setLinkDrivers([]) })
-    return () => { current = false }
-  }, [api, canLinkAccount, refreshToken])
-
   const reload = () => {
     setLoading(true)
     setLoadError('')
@@ -105,13 +124,32 @@ export default function DriversPage() {
     reload()
   }
 
+  function closeDetails() {
+    detailsRequestRef.current?.controller.abort()
+    detailsRequestRef.current = null
+    setDetails(null)
+  }
+
   async function openDetails(driver: Driver) {
+    detailsRequestRef.current?.controller.abort()
+    const requestId = detailsSeqRef.current + 1
+    detailsSeqRef.current = requestId
+    const controller = new AbortController()
+    detailsRequestRef.current = { id: requestId, controller }
+
     setDetails({ driver, loading: true, error: '' })
     try {
-      const result = await getDriver(api, driver.id)
+      const result = await getDriver(api, driver.id, { signal: controller.signal })
+      if (detailsRequestRef.current?.id !== requestId || controller.signal.aborted) return
       setDetails({ driver: result, loading: false, error: '' })
     } catch (error) {
-      setDetails({ driver, loading: false, error: error instanceof Error ? error.message : 'Não foi possível consultar o motorista.' })
+      if (detailsRequestRef.current?.id !== requestId || controller.signal.aborted) return
+      const raw = error instanceof Error ? error.message : 'Não foi possível consultar o motorista.'
+      setDetails({
+        driver,
+        loading: false,
+        error: sanitizeCpfFromMessage(raw),
+      })
     }
   }
 
@@ -131,7 +169,6 @@ export default function DriversPage() {
 
   const formDialogCommon = {
     api,
-    drivers: linkDrivers,
     canLinkAccount,
     reportedBy,
     onSaved: handleSaved,
@@ -210,6 +247,7 @@ export default function DriversPage() {
             emptyContent={!loading ? <StateFeedback kind="empty" title={filtersActive ? 'Nenhum motorista encontrado' : 'Nenhum motorista cadastrado'} description={filtersActive ? 'Ajuste a busca ou os filtros para consultar outros motoristas.' : 'Cadastre o primeiro motorista.'} centered /> : undefined}
             renderActions={canUpdate || canChangeStatus || canArchive ? (driver) => {
               const actions: RowActionItem[] = [
+                ...(hasPermission(session, 'drivers:history:read') && hasPermission(session, 'audit:history:read') ? [{ key: 'history', label: 'Histórico', onSelect: () => setHistoryDriver(driver) }] : []),
                 ...(canUpdate ? [{ key: 'edit', label: 'Editar cadastro', icon: <EditOutlined fontSize="small" />, onSelect: () => setFormDialog({ mode: 'edit', driver }) }] : []),
                 ...(canChangeStatus && driver.status === 'AWAY' ? [{ key: 'reactivate', label: 'Ativar motorista', icon: <ReplayOutlined fontSize="small" />, onSelect: () => setStatusDialog({ driver, mode: 'reactivate' }) }] : []),
                 ...(canArchive ? [driver.status === 'INACTIVE'
@@ -240,12 +278,17 @@ export default function DriversPage() {
         onSaved={handleSaved}
         onCancel={() => setStatusDialog(null)}
       />}
+      {historyDriver && <EntityHistoryDialog
+        title={`Histórico do motorista ${historyDriver.name}`}
+        loadPage={loadDriverHistory}
+        onClose={() => setHistoryDriver(null)}
+      />}
       {details?.driver && <DriverDetailsDialog
         driver={details.driver}
         loading={details.loading}
         error={details.error}
         onRetry={() => { if (details?.driver) void openDetails(details.driver) }}
-        onClose={() => setDetails(null)}
+        onClose={closeDetails}
       />}
     </Box>
   )

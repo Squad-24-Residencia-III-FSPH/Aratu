@@ -1,4 +1,6 @@
-﻿import { HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+﻿import { useEffect, useRef } from 'react';
+import { useSessionContinuity } from './auth/sessionDrafts';
+import { parsePath, useNavigate, HashRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Layout from './components/layout';
 import GestorPage from './pages/gestor/gestorPage/GestorPage';
 import GestorDashboardPage from './pages/gestor/gestorPage/DashboardPage';
@@ -34,7 +36,30 @@ import StateFeedback from './components/ui/StateFeedback';
 
 function LoginRoute() {
   const { session, authorizationError, refreshAuthorization } = useAuth();
-  const { pathname } = useLocation();
+  const continuity = useSessionContinuity();
+  const navigate = useNavigate();
+  const redirectedToken = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!session || session.permissions === undefined || authorizedHomePath(session) === '/login' || redirectedToken.current === session.token) return;
+    redirectedToken.current = session.token;
+    const savedPath = continuity?.consumeReturnPath();
+    if (savedPath?.startsWith('/') && !savedPath.startsWith('//') && !savedPath.includes('\\')) {
+      const { pathname = '/', search = '' } = parsePath(savedPath);
+      const decision = resolveRoute(session, pathname);
+      if (decision.kind !== 'login' && decision.kind !== 'redirect') {
+        navigate(savedPath, { replace: true });
+        return;
+      }
+      if (decision.kind === 'redirect' && decision.preserveSearch) {
+        navigate(`${decision.to}${search}`, { replace: true });
+        return;
+      }
+    }
+    navigate(authorizedHomePath(session), { replace: true });
+  }, [session, navigate, continuity]);
+
+
   if (session && session.permissions === undefined) {
     return authorizationError
       ? <StateFeedback kind="error" title="Não foi possível carregar seu perfil de acesso" description={authorizationError}
@@ -44,10 +69,7 @@ function LoginRoute() {
   if (session && authorizedHomePath(session) === '/login') {
     return <StateFeedback kind="forbidden" title="Perfil sem acesso operacional" description="Peça à Administração que associe ao menos uma permissão ao seu perfil." />;
   }
-  const decision = resolveRoute(session, pathname);
-  if (decision.kind === 'login') return <LoginPage />;
-  const target = decision.kind === 'redirect' ? decision.to : session ? authorizedHomePath(session) : '/login';
-  return <Navigate to={target} replace />;
+  return session ? null : <LoginPage />;
 }
 
 function ProfileHome({ profile, title }: { profile: Profile | null; title: string }) {
@@ -62,7 +84,7 @@ function ProfileHome({ profile, title }: { profile: Profile | null; title: strin
 
 function PrivateRoute() {
   const { session, authorizationError, refreshAuthorization } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   if (session && session.permissions === undefined) {
     return authorizationError
       ? <StateFeedback kind="error" title="Não foi possível carregar seu perfil de acesso" description={authorizationError}
@@ -70,7 +92,7 @@ function PrivateRoute() {
       : <StateFeedback kind="loading" title="Carregando permissões..." />;
   }
   const decision = resolveRoute(session, pathname);
-  if (decision.kind === 'redirect') return <Navigate to={decision.to} replace />;
+  if (decision.kind === 'redirect') return <Navigate to={decision.preserveSearch ? decision.to + search : decision.to} replace />;
   if (decision.kind === 'login') return <Navigate to="/login" replace />;
   if (decision.kind === 'profile-permissions') {
     return (

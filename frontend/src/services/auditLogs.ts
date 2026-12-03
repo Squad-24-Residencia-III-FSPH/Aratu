@@ -81,6 +81,12 @@ const datePattern = /^\d{4}-\d{2}-\d{2}$/
 const operationPattern = /^[A-Z][A-Z_]{0,63}$/
 const tablePattern = /^[a-z][a-z_]*\.[a-z0-9_-]{1,94}$/
 const positiveIdPattern = /^[1-9]\d{0,18}$/
+const MAX_AUDIT_ID = 9_223_372_036_854_775_807n
+
+/** Valida identificadores da auditoria dentro do intervalo do PostgreSQL. */
+export function isAuditIdentifier(value: string): boolean {
+  return positiveIdPattern.test(value) && BigInt(value) <= MAX_AUDIT_ID
+}
 const dayMs = 86_400_000
 
 function isCivilDate(value: string): boolean {
@@ -113,7 +119,7 @@ export function validateAuditFilters(filters: AuditFilters): AuditFilterError | 
     }
   }
   const userId = filters.userId.trim()
-  if (userId && !positiveIdPattern.test(userId)) {
+  if (userId && !isAuditIdentifier(userId)) {
     return { field: 'userId', message: 'O ID do usuário deve ser um número inteiro positivo.' }
   }
   const operation = filters.operation.trim()
@@ -125,7 +131,7 @@ export function validateAuditFilters(filters: AuditFilters): AuditFilterError | 
     return { field: 'table', message: 'Use o nome da entidade no formato schema.tabela, por exemplo: fleet.vehicles.' }
   }
   const recordId = filters.recordId?.trim() ?? ''
-  if (recordId && !positiveIdPattern.test(recordId)) {
+  if (recordId && !isAuditIdentifier(recordId)) {
     return { field: 'recordId', message: 'O ID do registro deve ser um número inteiro positivo.' }
   }
   if (recordId && !table) return { field: 'recordId', message: 'Informe também a entidade do registro.' }

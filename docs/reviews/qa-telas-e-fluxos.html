@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Revisão de código · QA de telas e fluxos · Aratu</title>
+  <style>
+    :root {
+      --brand-strong: #3730a3;
+      --brand: #4f46e5;
+      --brand-surface: #eef2ff;
+      --brand-border: #c7d2fe;
+      --brand-hover: #e0e7ff;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --bg-page: #f8fafc;
+      --bg-card: #ffffff;
+      --border-subtle: #cbd5e1;
+      --code-inline-bg: #f1f5f9;
+      --code-inline-border: #cbd5e1;
+      --code-block-bg: #0f172a;
+      --code-block-text: #f8fafc;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-sans); max-width: 960px; margin: 40px auto; padding: 0 28px 60px; color: var(--text-primary); line-height: 1.75; background: var(--bg-page); -webkit-font-smoothing: antialiased; }
+    h1 { font-size: 1.6rem; color: var(--text-primary); border-bottom: 3px solid var(--brand); padding-bottom: 10px; margin: 28px 0 18px; line-height: 1.3; }
+    h2 { font-size: 1.2rem; color: var(--brand-strong); margin: 2.2rem 0 10px; padding-left: 12px; border-left: 4px solid var(--brand); line-height: 1.35; }
+    h3 { font-size: 1.03rem; color: var(--text-secondary); margin: 1.4rem 0 8px; }
+    h4 { font-size: 0.96rem; color: var(--text-secondary); margin: 1.1rem 0 6px; }
+    p { margin: 10px 0; }
+    .meta-block { background: var(--brand-surface); border: 1px solid var(--brand-border); border-radius: 6px; padding: 14px 18px; margin: 18px 0 24px; font-size: 0.93rem; line-height: 1.85; }
+    .meta-block p { margin: 2px 0; }
+    .notice-block { background: #fefce8; border: 1px solid #fde047; border-left: 4px solid #ca8a04; border-radius: 6px; padding: 12px 16px; margin: 16px 0; font-size: 0.9rem; color: #713f12; }
+    .verdict-approved { background: #dcfce7; border: 1px solid #86efac; border-left: 5px solid #16a34a; border-radius: 6px; padding: 14px 18px; margin: 18px 0; font-size: 1rem; color: #14532d; font-weight: 600; }
+    .verdict-blocked { background: #fee2e2; border: 1px solid #fca5a5; border-left: 5px solid #dc2626; border-radius: 6px; padding: 14px 18px; margin: 18px 0; font-size: 1rem; color: #7f1d1d; font-weight: 600; }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 16px 0 24px; }
+    .summary-card { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 12px 14px; text-align: center; }
+    .summary-card .count { font-size: 1.5rem; font-weight: 700; display: block; line-height: 1.2; }
+    .summary-card .label { font-size: 0.82rem; color: var(--text-secondary); font-weight: 600; }
+    .toc { background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 14px 18px 14px 34px; margin: 18px 0 28px; font-size: 0.92rem; }
+    .toc li { margin: 4px 0; }
+    table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 0.9rem; background: var(--bg-card); }
+    thead th { background: var(--brand-strong); color: #ffffff; padding: 10px 13px; text-align: left; font-weight: 600; border: 1px solid var(--brand-strong); }
+    tbody td { padding: 9px 13px; border: 1px solid var(--border-subtle); vertical-align: top; }
+    tbody tr:nth-child(even) td { background: var(--brand-surface); }
+    tbody tr:hover td { background: var(--brand-hover); }
+    code { background: var(--code-inline-bg); border: 1px solid var(--code-inline-border); padding: 2px 6px; border-radius: 4px; font-family: var(--font-mono); font-size: 0.86em; color: var(--brand-strong); }
+    thead th code { background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.35); color: #ffffff; }
+    pre { background: var(--code-block-bg); color: var(--code-block-text); border-radius: 6px; padding: 14px 18px; margin: 14px 0; overflow-x: auto; border: 1px solid #1e293b; }
+    pre code { background: none; border: none; padding: 0; color: inherit; font-size: 0.85rem; line-height: 1.6; }
+    ul, ol { padding-left: 1.5em; margin: 10px 0; }
+    li { margin: 5px 0; }
+    ul.check { list-style: none; padding-left: 4px; }
+    ul.check li { margin: 7px 0; display: flex; align-items: baseline; gap: 8px; }
+    ul.check input { width: 16px; height: 16px; accent-color: var(--brand-strong); flex-shrink: 0; }
+    blockquote { border-left: 4px solid var(--brand); background: var(--brand-surface); margin: 14px 0; padding: 12px 18px; color: var(--text-secondary); border-radius: 0 6px 6px 0; }
+    hr { border: none; border-top: 1px solid var(--border-subtle); margin: 28px 0; }
+    strong { color: var(--text-primary); font-weight: 600; }
+    em { color: var(--text-secondary); }
+    a { color: var(--brand-strong); text-decoration: underline; text-underline-offset: 2px; font-weight: 500; }
+    a:hover { color: var(--brand); }
+    a:focus-visible, input:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 2px; }
+    .badge-block { display: inline-block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; border-radius: 4px; padding: 1px 7px; font-size: 0.8em; font-family: var(--font-mono); font-weight: 700; }
+    .badge-warn { display: inline-block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; border-radius: 4px; padding: 1px 7px; font-size: 0.8em; font-family: var(--font-mono); font-weight: 700; }
+    .badge-ok { display: inline-block; background: #dcfce7; color: #166534; border: 1px solid #86efac; border-radius: 4px; padding: 1px 7px; font-size: 0.8em; font-family: var(--font-mono); font-weight: 700; }
+    .badge-na { display: inline-block; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 7px; font-size: 0.8em; font-family: var(--font-mono); font-weight: 600; }
+    .badge-rbac { display: inline-block; background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd; border-radius: 4px; padding: 1px 7px; font-size: 0.8em; font-family: var(--font-mono); font-weight: 600; }
+    .table-scroll { max-width: 100%; overflow-x: auto; }
+    .table-scroll:focus-visible, summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    code, .verdict-blocked { overflow-wrap: anywhere; }
+    tbody th { padding: 9px 13px; border: 1px solid var(--border-subtle); text-align: left; }
+    summary { min-height: 44px; padding: 9px 0; cursor: pointer; }
+    @media (max-width: 600px) {
+      body { margin-top: 24px; padding-inline: 16px; }
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media print {
+      body { background: #ffffff; max-width: 100%; margin: 0; padding: 12mm; font-size: 10.5pt; }
+      pre, blockquote, table, .meta-block, .notice-block, .summary-grid { break-inside: avoid; }
+      thead th { background: #f1f5f9 !important; color: #0f172a !important; border-color: #94a3b8 !important; }
+    }
+  </style>
+</head>
+<body>
+<main>
+
+<h1>Revisão de código · QA de telas e fluxos</h1>
+
+<div class="meta-block">
+  <p><strong>Campanha</strong> QA de telas e fluxos · 30/11/2026</p>
+  <p><strong>Branch revisada</strong> <code>feat/qa-telas-e-fluxos</code> em <code>7eee8c3</code> · <a href="https://github.com/Squad-24-Residencia-III-FSPH/Aratu/pull/104">PR #104</a></p>
+  <p><strong>Base verificada</strong> <code>origin/develop</code> em <code>4a021a2</code>, segundo pai do merge. A referência remota do PR tem o mesmo par de commits.</p>
+  <p><strong>Referências de aceite</strong> <a href="../plans/qa-telas-e-fluxos.html">Campanha T01–T26</a> · <a href="../plans/qa-lotes-de-correcoes.html">Lotes L01–L20</a></p>
+  <p><strong>Módulos</strong> Autenticação e RBAC, Frota, Motoristas, Manutenções, Viagens, SVO, Relatórios e Auditoria</p>
+  <p><strong>Perfis operacionais</strong> Administrador, Gestor, Solicitante, Motorista, Atendente SVO e Equipe SVO, além de perfis personalizados</p>
+</div>
+
+<div class="notice-block"><strong>Atualização pós-ajustes</strong><p>As correções dos seis bloqueantes estão em <code>3742d90</code>. A2–A7 foram tratados. A1 e A8 seguem parciais. A homologação manual continua pendente.</p><p><a href="#r6">Consultar ajustes e validação</a></p></div>
+<div class="verdict-blocked">Parecer original de 7eee8c3 · BLOQUEADO_POR_PENDENCIAS</div>
+<p>A revisão identificou <strong>6 achados bloqueantes</strong> e <strong>8 pontos de atenção</strong>. Os cartões resumem a classificação dos 17 critérios.</p>
+<div class="summary-grid">
+  <div class="summary-card"><span class="count" style="color: #991b1b;">3</span><span class="label">🔴 Critérios bloqueantes</span></div>
+  <div class="summary-card"><span class="count" style="color: #92400e;">9</span><span class="label">🟡 Critérios com atenção</span></div>
+  <div class="summary-card"><span class="count" style="color: #166534;">5</span><span class="label">🟢 Critérios atendidos</span></div>
+  <div class="summary-card"><span class="count" style="color: #475569;">0</span><span class="label">⚪ Critérios não aplicáveis</span></div>
+</div>
+
+<nav aria-label="Seções da revisão"><ol class="toc">
+  <li><a href="#r1">Resumo do Diff e Escopo Auditado</a></li>
+  <li><a href="#r2">Matriz de Conformidade Arquitetural (Critérios C1 a C17)</a></li>
+  <li><a href="#r3">Achados Detalhados (Bloqueantes e Pontos de Atenção)</a></li>
+  <li><a href="#r4">Resultado do QA Automatizado e Pré-Auditoria (<code>aratu-check.mjs</code>)</a></li>
+  <li><a href="#r5">Foco Obrigatório do(s) Revisor(es) Humano(s) antes do Merge</a></li>
+  <li><a href="#r6">Ajustes aplicados após o parecer</a></li>
+</ol></nav>
+
+<hr>
+
+<h2 id="r1">1. Resumo do Diff e Escopo Auditado</h2>
+<p>O diff <code>4a021a2...7eee8c3</code> tem 238 arquivos, 41.303 inserções e 4.709 remoções. A campanha agrupa várias histórias do Jira e não possui uma chave única identificada nos planos e commits. A revisão usou os critérios locais por lote.</p>
+<p>O reenvio de solicitações voltou a aceitar somente <code>RETURNED</code>. A recuperação de rota e os rascunhos de execução foram conectados. A coleta do CI agora inclui os 25 arquivos acrescentados sob <code>frontend/src</code>. A fila de reprocessamento automático continua presente na rota SVO publicada. Os achados abaixo refletem o estado posterior a essas correções.</p>
+<table><thead><tr><th scope="col">Área</th><th scope="col">Criados</th><th scope="col">Modificados</th></tr></thead><tbody>
+<tr><th scope="row">backend</th><td>2</td><td>40</td></tr>
+<tr><th scope="row">docs</th><td>30</td><td>1</td></tr>
+<tr><th scope="row">frontend</th><td>81</td><td>84</td></tr>
+</tbody></table>
+<details><summary>Ver os 238 arquivos do diff</summary><div class="table-scroll" role="region" aria-label="Arquivos do diff" tabindex="0"><table><thead><tr><th scope="col">Arquivo</th><th scope="col">Alteração</th></tr></thead><tbody>
+<tr><td><a href="../../backend/src/app.ts"><code>backend/src/app.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/controllers/auth.controller.ts"><code>backend/src/controllers/auth.controller.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/controllers/availability.controller.ts"><code>backend/src/controllers/availability.controller.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/controllers/drivers.controller.ts"><code>backend/src/controllers/drivers.controller.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/controllers/requests.controller.ts"><code>backend/src/controllers/requests.controller.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/controllers/svo-orders.controller.ts"><code>backend/src/controllers/svo-orders.controller.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/controllers/vehicles.controller.ts"><code>backend/src/controllers/vehicles.controller.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/database/migrations/202611240004_add_requester_sector_snapshot.down.sql"><code>backend/src/database/migrations/202611240004_add_requester_sector_snapshot.down.sql</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../backend/src/database/migrations/202611240004_add_requester_sector_snapshot.sql"><code>backend/src/database/migrations/202611240004_add_requester_sector_snapshot.sql</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../backend/src/database/migrator.ts"><code>backend/src/database/migrator.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/repositories/availability.repository.ts"><code>backend/src/repositories/availability.repository.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/repositories/drivers.repository.ts"><code>backend/src/repositories/drivers.repository.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/repositories/requests.repository.ts"><code>backend/src/repositories/requests.repository.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/repositories/svo-orders.repository.ts"><code>backend/src/repositories/svo-orders.repository.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/repositories/vehicles.repository.ts"><code>backend/src/repositories/vehicles.repository.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/routes/auth.routes.ts"><code>backend/src/routes/auth.routes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/routes/drivers.routes.ts"><code>backend/src/routes/drivers.routes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/routes/svo-orders.routes.ts"><code>backend/src/routes/svo-orders.routes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/audit-logs.service.ts"><code>backend/src/services/audit-logs.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/auth.service.ts"><code>backend/src/services/auth.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/availability.service.ts"><code>backend/src/services/availability.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/drivers.service.ts"><code>backend/src/services/drivers.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/requests.service.ts"><code>backend/src/services/requests.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/svo-orders.service.ts"><code>backend/src/services/svo-orders.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/services/trips.service.ts"><code>backend/src/services/trips.service.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/types/availability.types.ts"><code>backend/src/types/availability.types.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/types/driver.types.ts"><code>backend/src/types/driver.types.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/types/request.types.ts"><code>backend/src/types/request.types.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/types/svo-order.types.ts"><code>backend/src/types/svo-order.types.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/types/trip.types.ts"><code>backend/src/types/trip.types.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/src/types/vehicle.types.ts"><code>backend/src/types/vehicle.types.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/audit-logs.service.test.ts"><code>backend/tests/audit-logs.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/auth.test.ts"><code>backend/tests/auth.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/availability.service.test.ts"><code>backend/tests/availability.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/database.integration.test.ts"><code>backend/tests/database.integration.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/drivers.integration.test.ts"><code>backend/tests/drivers.integration.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/drivers.service.test.ts"><code>backend/tests/drivers.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/request-decisions.service.test.ts"><code>backend/tests/request-decisions.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/requests.service.test.ts"><code>backend/tests/requests.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/svo-orders.integration.test.ts"><code>backend/tests/svo-orders.integration.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/svo-orders.service.test.ts"><code>backend/tests/svo-orders.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../backend/tests/trips.service.test.ts"><code>backend/tests/trips.service.test.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../docs/plans/qa-lotes-de-correcoes.html"><code>docs/plans/qa-lotes-de-correcoes.html</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/plans/qa-telas-e-fluxos.html"><code>docs/plans/qa-telas-e-fluxos.html</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/reviews/qa-telas-e-fluxos.html"><code>docs/reviews/qa-telas-e-fluxos.html</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/scripts/aratu-check.mjs"><code>docs/scripts/aratu-check.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T01.md"><code>docs/tests/telas/20261122-1131/T01.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T02.md"><code>docs/tests/telas/20261122-1131/T02.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T03.md"><code>docs/tests/telas/20261122-1131/T03.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T04.md"><code>docs/tests/telas/20261122-1131/T04.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T05.md"><code>docs/tests/telas/20261122-1131/T05.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T06.md"><code>docs/tests/telas/20261122-1131/T06.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T07.md"><code>docs/tests/telas/20261122-1131/T07.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T08.md"><code>docs/tests/telas/20261122-1131/T08.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T09.md"><code>docs/tests/telas/20261122-1131/T09.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T10.md"><code>docs/tests/telas/20261122-1131/T10.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T11.md"><code>docs/tests/telas/20261122-1131/T11.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T12.md"><code>docs/tests/telas/20261122-1131/T12.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T13.md"><code>docs/tests/telas/20261122-1131/T13.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T14.md"><code>docs/tests/telas/20261122-1131/T14.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T15.md"><code>docs/tests/telas/20261122-1131/T15.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T16.md"><code>docs/tests/telas/20261122-1131/T16.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T17.md"><code>docs/tests/telas/20261122-1131/T17.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T18.md"><code>docs/tests/telas/20261122-1131/T18.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T19.md"><code>docs/tests/telas/20261122-1131/T19.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T20.md"><code>docs/tests/telas/20261122-1131/T20.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T21.md"><code>docs/tests/telas/20261122-1131/T21.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T22.md"><code>docs/tests/telas/20261122-1131/T22.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T23.md"><code>docs/tests/telas/20261122-1131/T23.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T24.md"><code>docs/tests/telas/20261122-1131/T24.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T25.md"><code>docs/tests/telas/20261122-1131/T25.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/T26.md"><code>docs/tests/telas/20261122-1131/T26.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../docs/tests/telas/20261122-1131/indice.md"><code>docs/tests/telas/20261122-1131/indice.md</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/package.json"><code>frontend/package.json</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/App.tsx"><code>frontend/src/App.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/api/client.test.mjs"><code>frontend/src/api/client.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/api/client.ts"><code>frontend/src/api/client.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/auth/AuthContext.ts"><code>frontend/src/auth/AuthContext.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/auth/AuthProvider.tsx"><code>frontend/src/auth/AuthProvider.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/auth/SessionExpiryPrompt.tsx"><code>frontend/src/auth/SessionExpiryPrompt.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/auth/revalidation.ts"><code>frontend/src/auth/revalidation.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/auth/sessionContinuity.test.mjs"><code>frontend/src/auth/sessionContinuity.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/auth/sessionDrafts.ts"><code>frontend/src/auth/sessionDrafts.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/auth/sessionExpiryPrompt.test.mjs"><code>frontend/src/auth/sessionExpiryPrompt.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/auth/token.ts"><code>frontend/src/auth/token.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/auth/useUnsavedChangesGuard.test.mjs"><code>frontend/src/auth/useUnsavedChangesGuard.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/auth/useUnsavedChangesGuard.ts"><code>frontend/src/auth/useUnsavedChangesGuard.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/components/RequestDetailsPanel.tsx"><code>frontend/src/components/RequestDetailsPanel.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/Sidebar.tsx"><code>frontend/src/components/Sidebar.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/Topbar.tsx"><code>frontend/src/components/Topbar.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/navigationIcons.ts"><code>frontend/src/components/navigationIcons.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/sidebarNavigation.ts"><code>frontend/src/components/sidebarNavigation.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/svo/SvoOrderDetails.tsx"><code>frontend/src/components/svo/SvoOrderDetails.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/svo/SvoOrderList.tsx"><code>frontend/src/components/svo/SvoOrderList.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/svo/SvoOrderResultDialog.tsx"><code>frontend/src/components/svo/SvoOrderResultDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/svo/svoOrderAccessibility.test.mjs"><code>frontend/src/components/svo/svoOrderAccessibility.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/components/svo/svoOrderStyles.ts"><code>frontend/src/components/svo/svoOrderStyles.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/components/ui/ConfirmDialog.tsx"><code>frontend/src/components/ui/ConfirmDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/ui/FormField.tsx"><code>frontend/src/components/ui/FormField.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/ui/PageHeader.tsx"><code>frontend/src/components/ui/PageHeader.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/ui/StatusChip.tsx"><code>frontend/src/components/ui/StatusChip.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/components/ui/sharedControls.l03.test.mjs"><code>frontend/src/components/ui/sharedControls.l03.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/fuelings/fuelingTypes.ts"><code>frontend/src/fuelings/fuelingTypes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useAuditLogs.ts"><code>frontend/src/hooks/useAuditLogs.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useDashboard.ts"><code>frontend/src/hooks/useDashboard.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useFines.ts"><code>frontend/src/hooks/useFines.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useMaintenance.ts"><code>frontend/src/hooks/useMaintenance.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useMyTrips.ts"><code>frontend/src/hooks/useMyTrips.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useReports.ts"><code>frontend/src/hooks/useReports.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useSvoOccurrences.ts"><code>frontend/src/hooks/useSvoOccurrences.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useTripConfirmations.ts"><code>frontend/src/hooks/useTripConfirmations.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/hooks/useVehicleDocuments.ts"><code>frontend/src/hooks/useVehicleDocuments.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/SolicitacaoPage/NewRequestDialog.tsx"><code>frontend/src/pages/SolicitacaoPage/NewRequestDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/SolicitacaoPage/RequestDetailDialog.tsx"><code>frontend/src/pages/SolicitacaoPage/RequestDetailDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/SolicitacaoPage/SolicitacaoPage.test.mjs"><code>frontend/src/pages/SolicitacaoPage/SolicitacaoPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/SolicitacaoPage/SolicitacaoPage.tsx"><code>frontend/src/pages/SolicitacaoPage/SolicitacaoPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/SolicitacaoPage/requestFormValidation.ts"><code>frontend/src/pages/SolicitacaoPage/requestFormValidation.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/SolicitacaoPage/requestListFilters.ts"><code>frontend/src/pages/SolicitacaoPage/requestListFilters.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/auditLogsPage/AuditLogDetailsDialog.tsx"><code>frontend/src/pages/auditLogsPage/AuditLogDetailsDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/auditLogsPage/AuditLogsPage.module.css"><code>frontend/src/pages/auditLogsPage/AuditLogsPage.module.css</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/auditLogsPage/AuditLogsPage.tsx"><code>frontend/src/pages/auditLogsPage/AuditLogsPage.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/auditLogsPage/auditLogPresentation.ts"><code>frontend/src/pages/auditLogsPage/auditLogPresentation.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/auditLogsPage/auditLogsPage.test.mjs"><code>frontend/src/pages/auditLogsPage/auditLogsPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/driversPage/DriverDetailsDialog.tsx"><code>frontend/src/pages/driversPage/DriverDetailsDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/driversPage/DriverFormDialog.tsx"><code>frontend/src/pages/driversPage/DriverFormDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/driversPage/DriverStatusDialog.tsx"><code>frontend/src/pages/driversPage/DriverStatusDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/driversPage/DriversPage.test.mjs"><code>frontend/src/pages/driversPage/DriversPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/driversPage/DriversPage.tsx"><code>frontend/src/pages/driversPage/DriversPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/driversPage/driverFormHelper.ts"><code>frontend/src/pages/driversPage/driverFormHelper.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/finesPage/FineDetailDialog.tsx"><code>frontend/src/pages/finesPage/FineDetailDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/finesPage/FineFormDialog.tsx"><code>frontend/src/pages/finesPage/FineFormDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/finesPage/FineStatusDialog.tsx"><code>frontend/src/pages/finesPage/FineStatusDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/finesPage/FinesPage.module.css"><code>frontend/src/pages/finesPage/FinesPage.module.css</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/finesPage/FinesPage.tsx"><code>frontend/src/pages/finesPage/FinesPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/finesPage/finesPage.test.mjs"><code>frontend/src/pages/finesPage/finesPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/fuelingsPage/FuelingFormDialog.tsx"><code>frontend/src/pages/fuelingsPage/FuelingFormDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/fuelingsPage/FuelingsPage.test.mjs"><code>frontend/src/pages/fuelingsPage/FuelingsPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/fuelingsPage/FuelingsPage.tsx"><code>frontend/src/pages/fuelingsPage/FuelingsPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/fuelingsPage/fuelingForm.ts"><code>frontend/src/pages/fuelingsPage/fuelingForm.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/MaintenanceDetailDialog.tsx"><code>frontend/src/pages/gestor/ManuPage/MaintenanceDetailDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/MaintenanceFormDialog.tsx"><code>frontend/src/pages/gestor/ManuPage/MaintenanceFormDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/MaintenanceItems.tsx"><code>frontend/src/pages/gestor/ManuPage/MaintenanceItems.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/MaintenanceStatusChip.tsx"><code>frontend/src/pages/gestor/ManuPage/MaintenanceStatusChip.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/ManutencaoPage.tsx"><code>frontend/src/pages/gestor/ManuPage/ManutencaoPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/maintenancePage.test.mjs"><code>frontend/src/pages/gestor/ManuPage/maintenancePage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/ManuPage/maintenancePresentation.ts"><code>frontend/src/pages/gestor/ManuPage/maintenancePresentation.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/gestorPage/DashboardPage.tsx"><code>frontend/src/pages/gestor/gestorPage/DashboardPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/gestorPage/GestorPage.tsx"><code>frontend/src/pages/gestor/gestorPage/GestorPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/gestorPage/TripAgendaPage.tsx"><code>frontend/src/pages/gestor/gestorPage/TripAgendaPage.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/gestorPage/gestorDashboard.test.mjs"><code>frontend/src/pages/gestor/gestorPage/gestorDashboard.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/gestorPage/gestorDashboardData.ts"><code>frontend/src/pages/gestor/gestorPage/gestorDashboardData.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/gestorPage/tripAgendaColumns.tsx"><code>frontend/src/pages/gestor/gestorPage/tripAgendaColumns.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/schedulingPage/ScheduleTripPage.test.mjs"><code>frontend/src/pages/gestor/schedulingPage/ScheduleTripPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/schedulingPage/ScheduleTripPage.tsx"><code>frontend/src/pages/gestor/schedulingPage/ScheduleTripPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/schedulingPage/schedulingHelpers.ts"><code>frontend/src/pages/gestor/schedulingPage/schedulingHelpers.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/CompatibleVehiclesField.tsx"><code>frontend/src/pages/gestor/servicePage/CompatibleVehiclesField.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/ServiceFormDialog.tsx"><code>frontend/src/pages/gestor/servicePage/ServiceFormDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/ServiceStatusChip.tsx"><code>frontend/src/pages/gestor/servicePage/ServiceStatusChip.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/ServiceStatusDialog.tsx"><code>frontend/src/pages/gestor/servicePage/ServiceStatusDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/ServicesPage.tsx"><code>frontend/src/pages/gestor/servicePage/ServicesPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/serviceHelpers.ts"><code>frontend/src/pages/gestor/servicePage/serviceHelpers.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/servicePage/servicesPage.test.mjs"><code>frontend/src/pages/gestor/servicePage/servicesPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/vehiclesPage/VehicleFormDialog.tsx"><code>frontend/src/pages/gestor/vehiclesPage/VehicleFormDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/vehiclesPage/VehicleStatusDialog.tsx"><code>frontend/src/pages/gestor/vehiclesPage/VehicleStatusDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/vehiclesPage/VehiclesPage.test.mjs"><code>frontend/src/pages/gestor/vehiclesPage/VehiclesPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/vehiclesPage/VehiclesPage.tsx"><code>frontend/src/pages/gestor/vehiclesPage/VehiclesPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/gestor/vehiclesPage/vehicleFilters.ts"><code>frontend/src/pages/gestor/vehiclesPage/vehicleFilters.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/loginPage/LoginPage.module.css"><code>frontend/src/pages/loginPage/LoginPage.module.css</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/loginPage/LoginPage.tsx"><code>frontend/src/pages/loginPage/LoginPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/loginPage/loginPage.l03.test.mjs"><code>frontend/src/pages/loginPage/loginPage.l03.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/myTripsPage/MyTripsPage.tsx"><code>frontend/src/pages/myTripsPage/MyTripsPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/myTripsPage/TripExecutionDialog.tsx"><code>frontend/src/pages/myTripsPage/TripExecutionDialog.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/myTripsPage/TripStatusChip.tsx"><code>frontend/src/pages/myTripsPage/TripStatusChip.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/myTripsPage/myTripsPage.l15.test.mjs"><code>frontend/src/pages/myTripsPage/myTripsPage.l15.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/profilePermissionsPage/ProfilePermissionsPage.tsx"><code>frontend/src/pages/profilePermissionsPage/ProfilePermissionsPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/profilePermissionsPage/profilePermissionsPage.l04.test.mjs"><code>frontend/src/pages/profilePermissionsPage/profilePermissionsPage.l04.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/reportsPage/ReportPrintView.tsx"><code>frontend/src/pages/reportsPage/ReportPrintView.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/reportsPage/ReportsPage.module.css"><code>frontend/src/pages/reportsPage/ReportsPage.module.css</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/reportsPage/ReportsPage.tsx"><code>frontend/src/pages/reportsPage/ReportsPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/reportsPage/reportHelpers.ts"><code>frontend/src/pages/reportsPage/reportHelpers.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/reportsPage/reportsPage.test.mjs"><code>frontend/src/pages/reportsPage/reportsPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/requestAnalysisPage/RequestAnalysisDetails.tsx"><code>frontend/src/pages/requestAnalysisPage/RequestAnalysisDetails.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/requestAnalysisPage/RequestAnalysisPage.test.mjs"><code>frontend/src/pages/requestAnalysisPage/RequestAnalysisPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/requestAnalysisPage/RequestAnalysisPage.tsx"><code>frontend/src/pages/requestAnalysisPage/RequestAnalysisPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/requestAnalysisPage/requestAnalysisHelpers.ts"><code>frontend/src/pages/requestAnalysisPage/requestAnalysisHelpers.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/svoOccurrencesPage/SvoOccurrenceConfirmDialog.tsx"><code>frontend/src/pages/svoOccurrencesPage/SvoOccurrenceConfirmDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/svoOccurrencesPage/SvoOccurrenceCreateDialog.tsx"><code>frontend/src/pages/svoOccurrencesPage/SvoOccurrenceCreateDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/svoOccurrencesPage/SvoOccurrenceDetailsDialog.tsx"><code>frontend/src/pages/svoOccurrencesPage/SvoOccurrenceDetailsDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/svoOccurrencesPage/SvoOccurrencesPage.test.mjs"><code>frontend/src/pages/svoOccurrencesPage/SvoOccurrencesPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/svoOccurrencesPage/SvoOccurrencesPage.tsx"><code>frontend/src/pages/svoOccurrencesPage/SvoOccurrencesPage.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/svoOccurrencesPage/SvoOrderDispatchDialog.tsx"><code>frontend/src/pages/svoOccurrencesPage/SvoOrderDispatchDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/tripConfirmationPage/TripConfirmationPage.tsx"><code>frontend/src/pages/tripConfirmationPage/TripConfirmationPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/tripConfirmationPage/tripConfirmationPage.l15.test.mjs"><code>frontend/src/pages/tripConfirmationPage/tripConfirmationPage.l15.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/userManagementPage/UserManagementPage.module.css"><code>frontend/src/pages/userManagementPage/UserManagementPage.module.css</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/userManagementPage/UserManagementPage.tsx"><code>frontend/src/pages/userManagementPage/UserManagementPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/userManagementPage/userManagementHelpers.ts"><code>frontend/src/pages/userManagementPage/userManagementHelpers.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/userManagementPage/userManagementPage.l04.test.mjs"><code>frontend/src/pages/userManagementPage/userManagementPage.l04.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/vehicleDocumentsPage/VehicleDocumentAnnulDialog.tsx"><code>frontend/src/pages/vehicleDocumentsPage/VehicleDocumentAnnulDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/vehicleDocumentsPage/VehicleDocumentDetailDialog.tsx"><code>frontend/src/pages/vehicleDocumentsPage/VehicleDocumentDetailDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/vehicleDocumentsPage/VehicleDocumentFormDialog.tsx"><code>frontend/src/pages/vehicleDocumentsPage/VehicleDocumentFormDialog.tsx</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/vehicleDocumentsPage/VehicleDocumentsPage.test.mjs"><code>frontend/src/pages/vehicleDocumentsPage/VehicleDocumentsPage.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/pages/vehicleDocumentsPage/VehicleDocumentsPage.tsx"><code>frontend/src/pages/vehicleDocumentsPage/VehicleDocumentsPage.tsx</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/pages/vehicleDocumentsPage/vehicleDocumentForm.ts"><code>frontend/src/pages/vehicleDocumentsPage/vehicleDocumentForm.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/requests/requestTypes.ts"><code>frontend/src/requests/requestTypes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/routing/routeDecision.ts"><code>frontend/src/routing/routeDecision.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/auditLogsService.ts"><code>frontend/src/services/auditLogsService.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/services/dashboardService.ts"><code>frontend/src/services/dashboardService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/driversService.ts"><code>frontend/src/services/driversService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/finesService.ts"><code>frontend/src/services/finesService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/fleetServicesService.ts"><code>frontend/src/services/fleetServicesService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/fuelingsService.ts"><code>frontend/src/services/fuelingsService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/maintenanceService.ts"><code>frontend/src/services/maintenanceService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/reportsService.ts"><code>frontend/src/services/reportsService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/requestsService.ts"><code>frontend/src/services/requestsService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/schedulingService.ts"><code>frontend/src/services/schedulingService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/svoOccurrencesService.ts"><code>frontend/src/services/svoOccurrencesService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/tripsService.ts"><code>frontend/src/services/tripsService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/usersService.ts"><code>frontend/src/services/usersService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/vehicleDocumentsService.ts"><code>frontend/src/services/vehicleDocumentsService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/services/vehiclesService.ts"><code>frontend/src/services/vehiclesService.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/svo/svoOccurrenceTypes.ts"><code>frontend/src/svo/svoOccurrenceTypes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/theme.ts"><code>frontend/src/theme.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/trips/tripTypes.ts"><code>frontend/src/trips/tripTypes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/src/types/auditLog.ts"><code>frontend/src/types/auditLog.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/types/dashboard.ts"><code>frontend/src/types/dashboard.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/types/fine.ts"><code>frontend/src/types/fine.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/types/svoOccurrence.ts"><code>frontend/src/types/svoOccurrence.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/types/vehicleDocument.ts"><code>frontend/src/types/vehicleDocument.ts</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/src/vehicles/vehicleTypes.ts"><code>frontend/src/vehicles/vehicleTypes.ts</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/appRoutingDom.l02.test.mjs"><code>frontend/tests/appRoutingDom.l02.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/tests/driversPage.test.mjs"><code>frontend/tests/driversPage.test.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/fixtures.mjs"><code>frontend/tests/fixtures.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/navigationDom.l02.test.mjs"><code>frontend/tests/navigationDom.l02.test.mjs</code></a></td><td>Criado</td></tr>
+<tr><td><a href="../../frontend/tests/reportsPage.test.mjs"><code>frontend/tests/reportsPage.test.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/requestAnalysisPage.test.mjs"><code>frontend/tests/requestAnalysisPage.test.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/requesterRequestsPage.test.mjs"><code>frontend/tests/requesterRequestsPage.test.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/routing.test.mjs"><code>frontend/tests/routing.test.mjs</code></a></td><td>Modificado</td></tr>
+<tr><td><a href="../../frontend/tests/schedulingService.test.mjs"><code>frontend/tests/schedulingService.test.mjs</code></a></td><td>Modificado</td></tr>
+</tbody></table></div></details>
+
+<hr>
+
+<h2 id="r2">2. Matriz de Conformidade Arquitetural (Critérios C1 a C17)</h2>
+<div class="table-scroll" role="region" aria-label="Matriz de conformidade" tabindex="0"><table>
+  <thead>
+    <tr>
+      <th scope="col">Código</th>
+      <th scope="col">Eixo / Critério Auditado</th>
+      <th scope="col">Status</th>
+      <th scope="col">Evidência / Observação Técnica</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><code>C1</code></td><td>Escopo focado e tamanho do diff (&lt; 400 linhas)</td><td><span class="badge-warn">🟡 Atenção</span></td><td>O conjunto inclui 238 arquivos e supera o limite de revisão indicado no manual. <a href="#A8">A8</a>.</td></tr>
+    <tr><td><code>C2</code></td><td>Fluxo Gitflow (base <code>develop</code>) e Conventional Commits</td><td><span class="badge-ok">🟢 OK</span></td><td>Nome Gitflow válido. A pré-auditoria aceitou os 24 commits, incluindo dois merges. A referência de merge do PR #104 usa o mesmo par de commits desta revisão.</td></tr>
+    <tr><td><code>C3</code></td><td>Cumprimento do SDD e ausência de escopo especulativo (YAGNI)</td><td><span class="badge-block">🔴 Bloqueante</span></td><td>A publicação após o merge deixa lacunas no despacho manual, na agenda e na continuidade de permissões. <a href="#B2">B2</a>–<a href="#B6">B6</a>.</td></tr>
+    <tr><td><code>C4</code></td><td>Invariantes de camada Backend (<code>Routes</code> → <code>Controllers</code> → <code>Services</code> → <code>Repositories</code>)</td><td><span class="badge-ok">🟢 OK</span></td><td>As rotas encaminham a controllers e o SQL fica nos repositórios e na infraestrutura de migrações. Os cinco alertas de C4 são falsos positivos por nomes e operações do domínio.</td></tr>
+    <tr><td><code>C5</code></td><td>Invariantes de camada Frontend (reuso de <code>components/ui/</code> e <code>services/</code>)</td><td><span class="badge-warn">🟡 Atenção</span></td><td>Há reuso de DataTable, FormField e StateFeedback. As versões paralelas de Central SVO, Agenda e Auditoria geram divergência de integração e de cobertura. <a href="#B3">B3</a>, <a href="#B6">B6</a> e <a href="#A7">A7</a>.</td></tr>
+    <tr><td><code>C6</code></td><td>Ausência de ciclos de importação e feature flags não autorizadas</td><td><span class="badge-ok">🟢 OK</span></td><td>A leitura dos fluxos revisados não identificou ciclos introduzidos nem flags de funcionalidade.</td></tr>
+    <tr><td><code>C7</code></td><td>Prevenção de SQL Injection (queries parametrizadas <code>$1, $2</code>)</td><td><span class="badge-ok">🟢 OK</span></td><td>Os dois alertas de C7 referem-se a cláusulas WHERE fixas e os valores entram em parâmetros posicionais.</td></tr>
+    <tr><td><code>C8</code></td><td>Projeção SQL explícita (sem <code>SELECT *</code>, mapeamento limpo de colunas) e filtros sargáveis</td><td><span class="badge-warn">🟡 Atenção</span></td><td>As consultas alteradas projetam colunas explícitas. Há filtros de tipo sem índice compatível e novas leituras integrais de eventos. <a href="#A5">A5</a>.</td></tr>
+    <tr><td><code>C9</code></td><td>Transações atômicas, <code>FOR UPDATE</code> e <code>client.release()</code> no <code>finally</code></td><td><span class="badge-warn">🟡 Atenção</span></td><td>As mutações críticas mantêm transações, travas e liberação de clientes. O estado e a trilha do detalhe de solicitação podem divergir sob concorrência. <a href="#A5">A5</a>.</td></tr>
+    <tr><td><code>C10</code></td><td>Padrão SQL PostgreSQL 18 (Schemas Nativos <code>auth</code>, <code>fleet</code>, etc., tabelas no plural <code>&lt;schema&gt;.&lt;plural_entity&gt;</code>, PK <code>id</code>, FKs <code>&lt;entity&gt;_id</code>)</td><td><span class="badge-warn">🟡 Atenção</span></td><td>As migrações passaram em banco limpo e a atualização da base de QA anterior preservou a data do snapshot. A origem do setor segue pendente no plano. <a href="#A4">A4</a>.</td></tr>
+    <tr><td><code>C11</code></td><td>Autorização RBAC validada no middleware do Backend</td><td><span class="badge-block">🔴 Bloqueante</span></td><td>A autorização dos detalhes não aplica as permissões de seus históricos. A tela de Dashboard e a revalidação também divergem do RBAC dinâmico do Express. <a href="#B1">B1</a>, <a href="#B4">B4</a> e <a href="#B5">B5</a>.</td></tr>
+    <tr><td><code>C12</code></td><td>Proteção de Dados (LGPD e Sigilo SVO) — zero dados pessoais reais</td><td><span class="badge-block">🔴 Bloqueante</span></td><td>A projeção de auditoria oculta justificativas e snapshots de SVO. A projeção nova de históricos amplia a audiência das justificativas de motorista e solicitação. <a href="#B1">B1</a>.</td></tr>
+    <tr><td><code>C13</code></td><td>Tipagem TypeScript estrita (zero <code>any</code> e zero <code>@ts-ignore</code>)</td><td><span class="badge-ok">🟢 OK</span></td><td>Compilação estrita passou. A inspeção de tipos não encontrou alertas de any, ts-ignore ou ts-nocheck no diff auditado.</td></tr>
+    <tr><td><code>C14</code></td><td>Código, métodos, classes, rotas e enums (<code>UPPER_SNAKE_CASE</code>) em inglês + TSDoc em português</td><td><span class="badge-warn">🟡 Atenção</span></td><td>Há código de produção sem entrada na Central SVO, na Agenda paralela e na tela paralela de Auditoria. Criação e reenvio também recompõem o snapshot do ator em duas camadas. <a href="#B3">B3</a>, <a href="#B6">B6</a> e <a href="#A7">A7</a>.</td></tr>
+    <tr><td><code>C15</code></td><td>Tratamento explícito dos 5 estados visuais (Ideal, Carregando, Vazio, Erro, Parcial)</td><td><span class="badge-warn">🟡 Atenção</span></td><td>Existem estados de carregamento, erro, vazio, parcial e ideal nos fluxos inspecionados. Na agenda inicial, uma viagem direta faz o parser tratar uma resposta válida como erro. <a href="#B2">B2</a>.</td></tr>
+    <tr><td><code>C16</code></td><td>Formulários acessíveis com <code>useId()</code>, <code>aria-invalid</code>, <code>aria-describedby</code> e <code>role="alert"</code></td><td><span class="badge-warn">🟡 Atenção</span></td><td>Os componentes compartilhados usam associação de rótulo e mensagens de campo. O aceite completo dos formulários montados pelas rotas reais permanece pendente. <a href="#A1">A1</a>.</td></tr>
+    <tr><td><code>C17</code></td><td>Operação por teclado (<code>Tab</code>/<code>Esc</code>), <code>:focus-visible</code>, alvos &gt;= 44×44px e status sem depender só de cor</td><td><span class="badge-warn">🟡 Atenção</span></td><td>Os testes DOM verificam interações de teclado e foco em componentes específicos. A revisão ainda requer validação dos fluxos roteados a 320 px, zoom de 200%, leitor de tela e alvos de toque.</td></tr>
+  </tbody>
+</table></div>
+
+<hr>
+
+<h2 id="r3">3. Achados Detalhados (Bloqueantes e Pontos de Atenção)</h2>
+<h3>3.1 Achados bloqueantes</h3>
+<ol class="findings">
+<li id="B1"><h4>B1 · L06, L12 e L20 · Leitura de cadastro inclui histórico sem a permissão correspondente</h4>
+<p>As rotas de histórico de motoristas exigem as permissões de histórico de motorista e de auditoria. O detalhe, autorizado com drivers:read, passou a incluir todos os eventos do motorista, inclusive justificativa e identificação do ator. Em solicitações, a leitura de detalhe também passou a incluir todos os eventos, embora a rota específica tenha permissões de histórico próprias. Os perfis personalizados com leitura de cadastro recebem conteúdo histórico que o contrato reserva a outras permissões.</p>
+<p>Aplicar a mesma política de autorização às projeções históricas em todas as respostas. Reutilizar a consulta paginada existente e validar a presença ou ausência de eventos em perfis fictícios com concessões de leitura distintas.</p>
+<p class="muted"><a href="../../backend/src/routes/drivers.routes.ts"><code>backend/src/routes/drivers.routes.ts:22</code></a> · <a href="../../backend/src/services/drivers.service.ts"><code>backend/src/services/drivers.service.ts:201</code></a> · <a href="../../backend/src/repositories/drivers.repository.ts"><code>backend/src/repositories/drivers.repository.ts:260</code></a> · <a href="../../backend/src/routes/requests.routes.ts"><code>backend/src/routes/requests.routes.ts:27</code></a> · <a href="../../backend/src/repositories/requests.repository.ts"><code>backend/src/repositories/requests.repository.ts:426</code></a></p></li>
+<li id="B2"><h4>B2 · L18 · Uma viagem direta invalida a lista de hoje do Gestor</h4>
+<p>O início do Gestor usa um leitor que exige requestId textual em cada viagem. A API retorna requestId nulo para as viagens criadas diretamente pelo Gestor. Um único item desse tipo faz a consulta inteira falhar e some com a lista e o total de viagens de hoje. Com a mesma resposta fictícia, o serviço usado pelo início retornou erro de formato e o da agenda roteada retornou a viagem.</p>
+<p>Reutilizar o contrato da agenda que aceita requestId nulo e conferir o início com uma resposta que contenha tanto viagens diretas quanto viagens originadas de solicitações.</p>
+<p class="muted"><a href="../../frontend/src/services/dashboardService.ts"><code>frontend/src/services/dashboardService.ts:342</code></a> · <a href="../../frontend/src/hooks/useDashboard.ts"><code>frontend/src/hooks/useDashboard.ts:124</code></a> · <a href="../../frontend/src/pages/gestor/gestorPage/GestorPage.tsx"><code>frontend/src/pages/gestor/gestorPage/GestorPage.tsx:155</code></a> · <a href="../../backend/src/database/migrations/202611240003_allow_direct_trips.sql"><code>backend/src/database/migrations/202611240003_allow_direct_trips.sql:4</code></a></p></li>
+<li id="B3"><h4>B3 · L16 · A Central SVO roteada fica sem o fluxo de despacho manual</h4>
+<p>O componente que oferece Gerar ordem e consulta candidatos foi incluído em pages/svoOccurrencesPage. A rota ativa importa pages/SvoOccurrencesPage, que mantém a fila de reprocessamento automático. Por esse caminho, um operador autorizado não consegue selecionar equipe e viatura para o despacho manual previsto no lote. Os testes do novo diálogo montam diretamente o componente acrescentado pela branch.</p>
+<p>Integrar o fluxo na Central publicada e usar as permissões vigentes. Validar o percurso completo pela rota real com o mesmo ID, da triagem ao despacho e à consulta pela equipe. Confirmar a regra de convivência entre seleção manual e reprocessamento automático.</p>
+<p class="muted"><a href="../../frontend/src/App.tsx"><code>frontend/src/App.tsx:30</code></a> · <a href="../../frontend/src/App.tsx"><code>frontend/src/App.tsx:115</code></a> · <a href="../../frontend/src/pages/SvoOccurrencesPage.tsx"><code>frontend/src/pages/SvoOccurrencesPage.tsx:262</code></a> · <a href="../../frontend/src/pages/svoOccurrencesPage/SvoOccurrencesPage.tsx"><code>frontend/src/pages/svoOccurrencesPage/SvoOccurrencesPage.tsx:391</code></a> · <a href="../../docs/plans/qa-lotes-de-correcoes.html"><code>docs/plans/qa-lotes-de-correcoes.html:464</code></a></p></li>
+<li id="B4"><h4>B4 · L01–L02 · Revalidação de sessão mantém permissões antigas no menu e nas rotas</h4>
+<p>Ao retomar a aba, o provedor consulta /auth/me para perfis conhecidos e registra o horário da resposta 200. Ele descarta a identidade, as permissões e a revisão devolvidas. Perfis personalizados ficam fora da consulta. Assim, uma mudança cadastral pode deixar atalhos vedados visíveis ou manter ações recém-concedidas inacessíveis até um novo login, mesmo quando o Express já aplica as permissões atuais.</p>
+<p>Revalidar a identidade para toda sessão autenticada, sincronizar o contexto retornado para o mesmo token e descartar o estado de sessão quando a conta ou o perfil perderem acesso. Cobrir concessão, revogação e troca de perfil com duas sessões fictícias.</p>
+<p class="muted"><a href="../../frontend/src/auth/AuthProvider.tsx"><code>frontend/src/auth/AuthProvider.tsx:169</code></a> · <a href="../../frontend/src/auth/AuthProvider.tsx"><code>frontend/src/auth/AuthProvider.tsx:182</code></a> · <a href="../../frontend/src/auth/revalidation.ts"><code>frontend/src/auth/revalidation.ts:26</code></a> · <a href="../../backend/src/controllers/auth.controller.ts"><code>backend/src/controllers/auth.controller.ts:85</code></a> · <a href="../../backend/src/middlewares/auth.middleware.ts"><code>backend/src/middlewares/auth.middleware.ts:79</code></a></p></li>
+<li id="B5"><h4>B5 · L18 · O Dashboard recusa perfis personalizados autorizados</h4>
+<p>A guarda da rota e a API autorizam dashboard:read. Dentro da tela, o carregamento depende de resolver o nome do perfil como GESTOR ou ADMINISTRADOR. Uma conta sob um perfil personalizado com a concessão correta chega à tela, recebe uma negativa e deixa de consultar os indicadores.</p>
+<p>Usar dashboard:read para habilitar o carregamento no componente. Aplicar a permissão separada aos indicadores do SVO e testar a rota com um perfil personalizado, com e sem a concessão.</p>
+<p class="muted"><a href="../../frontend/src/routing/routeDecision.ts"><code>frontend/src/routing/routeDecision.ts:81</code></a> · <a href="../../frontend/src/pages/gestor/gestorPage/DashboardPage.tsx"><code>frontend/src/pages/gestor/gestorPage/DashboardPage.tsx:279</code></a> · <a href="../../frontend/src/types/dashboard.ts"><code>frontend/src/types/dashboard.ts:15</code></a> · <a href="../../backend/src/routes/dashboard.routes.ts"><code>backend/src/routes/dashboard.routes.ts:14</code></a></p></li>
+<li id="B6"><h4>B6 · L18 · A agenda abre no dia atual mesmo quando o link informa outro período</h4>
+<p>O atalho do Gestor envia from e to. O componente roteado inicializa o filtro em hoje e a primeira consulta usa esse valor diretamente. Os filtros aplicados pela pessoa também ficam apenas no estado da tela. Uma agenda aberta a partir de um endereço salvo com outro período consulta o dia atual. O teste de persistência monta a implementação de pages/gestor/gestorPage, enquanto a rota monta pages/tripAgendaPage.</p>
+<p>Ler e gravar o recorte nos parâmetros da rota publicada. Verificar o mesmo intervalo no formulário e na requisição ao abrir o link, recarregar e voltar. Preservar a identificação de viagens diretas.</p>
+<p class="muted"><a href="../../frontend/src/App.tsx"><code>frontend/src/App.tsx:23</code></a> · <a href="../../frontend/src/pages/gestor/gestorPage/GestorPage.tsx"><code>frontend/src/pages/gestor/gestorPage/GestorPage.tsx:357</code></a> · <a href="../../frontend/src/pages/tripAgendaPage/TripAgendaPage.tsx"><code>frontend/src/pages/tripAgendaPage/TripAgendaPage.tsx:65</code></a> · <a href="../../frontend/src/pages/tripAgendaPage/TripAgendaPage.tsx"><code>frontend/src/pages/tripAgendaPage/TripAgendaPage.tsx:92</code></a> · <a href="../../frontend/src/pages/gestor/gestorPage/gestorDashboard.test.mjs"><code>frontend/src/pages/gestor/gestorPage/gestorDashboard.test.mjs:298</code></a></p></li>
+</ol>
+<h3>3.2 Pontos de atenção</h3>
+<ol class="findings">
+<li id="A1"><h4>A1 · L01 · A confirmação de descarte existe sem integração aos formulários</h4>
+<p>O hook de alterações pendentes é exercitado isoladamente. A busca pelos consumidores de produção encontra apenas a declaração. A retomada em memória foi integrada a solicitações, execução e conferência, enquanto outros formulários do L01 ainda precisam de aceite.</p>
+<p>Ligar a confirmação aos formulários aprovados para esse comportamento e confirmar quais campos podem permanecer em memória por perfil e por módulo.</p>
+<p class="muted"><a href="../../frontend/src/auth/useUnsavedChangesGuard.ts"><code>frontend/src/auth/useUnsavedChangesGuard.ts:76</code></a> · <a href="../../docs/plans/qa-lotes-de-correcoes.html"><code>docs/plans/qa-lotes-de-correcoes.html:149</code></a></p></li>
+<li id="A2"><h4>A2 · L16 · Os candidatos de despacho divergem da validação transacional</h4>
+<p>A consulta de equipes filtra situação ativa. A gravação exige plantão vigente e integrante habilitado. A consulta de viaturas não elimina conflitos com viagens institucionais verificados na gravação. Uma escolha já inelegível pode voltar à lista depois que o operador atualiza os candidatos.</p>
+<p>Compartilhar a definição de elegibilidade e preservar a revalidação transacional no envio.</p>
+<p class="muted"><a href="../../backend/src/services/svo-orders.service.ts"><code>backend/src/services/svo-orders.service.ts:190</code></a> · <a href="../../backend/src/repositories/svo-orders.repository.ts"><code>backend/src/repositories/svo-orders.repository.ts:178</code></a> · <a href="../../backend/src/repositories/svo-orders.repository.ts"><code>backend/src/repositories/svo-orders.repository.ts:190</code></a> · <a href="../../backend/src/repositories/svo-orders.repository.ts"><code>backend/src/repositories/svo-orders.repository.ts:269</code></a></p></li>
+<li id="A3"><h4>A3 · L06 · A lista de contas elegíveis usa um critério diferente do vínculo</h4>
+<p>A lista seleciona contas com o nome de perfil MOTORISTA. A gravação usa a permissão trips:execute:assigned. Uma conta de perfil personalizado habilitado pode ficar ausente e uma conta do perfil padrão com a concessão removida pode aparecer.</p>
+<p>Usar a regra vigente de vínculo como fonte para o catálogo. A decisão de conceder o seletor ao Gestor está documentada como pendente no L06. A integração atual confirma 403 nesse perfil.</p>
+<p class="muted"><a href="../../backend/src/repositories/drivers.repository.ts"><code>backend/src/repositories/drivers.repository.ts:224</code></a> · <a href="../../backend/src/repositories/drivers.repository.ts"><code>backend/src/repositories/drivers.repository.ts:242</code></a> · <a href="../../backend/src/services/drivers.service.ts"><code>backend/src/services/drivers.service.ts:348</code></a> · <a href="../../backend/tests/drivers.integration.test.ts"><code>backend/tests/drivers.integration.test.ts:645</code></a> · <a href="../../docs/plans/qa-lotes-de-correcoes.html"><code>docs/plans/qa-lotes-de-correcoes.html:256</code></a></p></li>
+<li id="A4"><h4>A4 · L13 · O snapshot de setor depende de um dado sem fluxo cadastral</h4>
+<p>A migração cria auth.users.sector e a abertura do pedido captura esse valor. O cadastro de usuários do Aratu não alimenta a coluna. Contas cadastradas pelo sistema continuam com setor nulo. O teste de snapshot injeta setor no repositório de teste e cobre o formato da projeção.</p>
+<p>Confirmar a origem oficial do setor e repetir o percurso do cadastro até a análise, incluindo registro legado e mudança de setor posterior.</p>
+<p class="muted"><a href="../../backend/src/database/migrations/202611240004_add_requester_sector_snapshot.sql"><code>backend/src/database/migrations/202611240004_add_requester_sector_snapshot.sql:3</code></a> · <a href="../../backend/src/repositories/requests.repository.ts"><code>backend/src/repositories/requests.repository.ts:205</code></a> · <a href="../../backend/src/repositories/users.repository.ts"><code>backend/src/repositories/users.repository.ts:301</code></a> · <a href="../../backend/tests/requests.service.test.ts"><code>backend/tests/requests.service.test.ts:483</code></a> · <a href="../../docs/plans/qa-lotes-de-correcoes.html"><code>docs/plans/qa-lotes-de-correcoes.html:403</code></a></p></li>
+<li id="A5"><h4>A5 · L05, L06 e L12 · Consultas ampliam o custo das listagens e dos detalhes</h4>
+<p>O filtro textual de tipo de veículo aplica lower e strpos à coluna. Os novos detalhes de motorista e solicitação consultam todo o histórico. No detalhe de solicitação, o estado e os eventos vêm de consultas independentes e podem refletir versões diferentes se houver atualização entre elas.</p>
+<p>Medir o filtro com volume representativo, considerar índice compatível com a busca aprovada, consumir histórico paginado e manter uma visão consistente quando estado e eventos forem apresentados juntos.</p>
+<p class="muted"><a href="../../backend/src/repositories/vehicles.repository.ts"><code>backend/src/repositories/vehicles.repository.ts:127</code></a> · <a href="../../backend/src/repositories/drivers.repository.ts"><code>backend/src/repositories/drivers.repository.ts:260</code></a> · <a href="../../backend/src/repositories/requests.repository.ts"><code>backend/src/repositories/requests.repository.ts:423</code></a></p></li>
+<li id="A6"><h4>A6 · L12 · A validação de passageiros aceita números fora do tipo persistido</h4>
+<p>A validação usa o limite de um inteiro seguro do JavaScript. A coluna passengers usa INTEGER no PostgreSQL. Entradas acima de 2.147.483.647 passam pela validação da solicitação e só falham na gravação. A criação direta já limita esse campo ao intervalo do banco.</p>
+<p>Reutilizar um limite comum aos dois contratos e devolver erro de validação de campo antes da gravação.</p>
+<p class="muted"><a href="../../backend/src/services/requests.service.ts"><code>backend/src/services/requests.service.ts:82</code></a> · <a href="../../backend/src/database/migrations/202610280004_create_trip_requests.sql"><code>backend/src/database/migrations/202610280004_create_trip_requests.sql:29</code></a> · <a href="../../backend/src/services/trips.service.ts"><code>backend/src/services/trips.service.ts:329</code></a></p></li>
+<li id="A7"><h4>A7 · L20 · A cobertura de interface de auditoria monta outra tela</h4>
+<p>A rota preserva a tela de auditoria com histórico por registro que veio de develop. Os testes adicionados para filtros, detalhe, atalhos e retorno de foco montam o componente de pages/auditLogsPage. Eles não verificam esses critérios no componente alcançado pelo menu.</p>
+<p>Reaproveitar os comportamentos aprovados na tela publicada e mover a cobertura para a rota ativa, incluindo perfis com acesso só a operações ou só a históricos.</p>
+<p class="muted"><a href="../../frontend/src/App.tsx"><code>frontend/src/App.tsx:29</code></a> · <a href="../../frontend/src/App.tsx"><code>frontend/src/App.tsx:114</code></a> · <a href="../../frontend/src/pages/AuditLogsPage.tsx"><code>frontend/src/pages/AuditLogsPage.tsx:198</code></a> · <a href="../../frontend/src/pages/auditLogsPage/auditLogsPage.test.mjs"><code>frontend/src/pages/auditLogsPage/auditLogsPage.test.mjs:201</code></a></p></li>
+<li id="A8"><h4>A8 · L01–L20 · O PR reúne vinte lotes e 238 arquivos</h4>
+<p>A campanha local explica o escopo transversal. A revisão, a reversão e a rastreabilidade do aceite ficam mais difíceis com mudanças simultâneas de navegação, dados e fluxos operacionais.</p>
+<p>No PR, registrar responsáveis e critérios de aceite por lote. Isolar mudanças que possam ser integradas de forma independente.</p>
+<p class="muted"><a href="../../docs/plans/qa-lotes-de-correcoes.html"><code>docs/plans/qa-lotes-de-correcoes.html:109</code></a></p></li>
+</ol>
+
+<hr>
+
+<h2 id="r4">4. Resultado do QA Automatizado e Pré-Auditoria (<code>aratu-check.mjs</code>)</h2>
+<p>Verificações locais com Node.js 24.14.1. Os testes de integração usaram um PostgreSQL 18 temporário com dados fictícios. O build do frontend emitiu aviso de chunk acima de 500 kB. A homologação funcional em navegador real e aparelho físico permanece pendente.</p>
+<div class="table-scroll" role="region" aria-label="Resultados das verificações" tabindex="0"><table>
+<thead><tr><th scope="col">Verificação</th><th scope="col">Comando ou cenário</th><th scope="col">Resultado</th></tr></thead>
+<tbody>
+<tr><td>Pré-auditoria</td><td><code>node docs/scripts/aratu-check.mjs --base origin/develop</code></td><td><span class="badge-warn">🟡 Concluída com alertas</span> · saída 1 por sete falsos positivos estáticos. TypeScript e ESLint passaram. <code>npm test</code> passou com 451 testes e zero falhas.</td></tr>
+<tr><td>Build e tipagem do backend</td><td><code>npx tsc --noEmit</code> e <code>npm run build</code></td><td><span class="badge-ok">🟢 Passaram</span></td></tr>
+<tr><td>Suíte de CI do backend</td><td><code>npm run test:db:setup</code> e <code>npm run test:ci</code></td><td><span class="badge-ok">🟢 547 de 547</span> · zero falhas, cancelamentos ou skips. Resumo TAP validado.</td></tr>
+<tr><td>Atualização do banco de QA</td><td>Migrações de <code>4c50047</code> → <code>7eee8c3</code> e reexecução</td><td><span class="badge-ok">🟢 Passou</span> · renumeração do snapshot com data preservada, migração de viagem direta aplicada e reexecução idempotente.</td></tr>
+<tr><td>Lint e build do frontend</td><td><code>npm run lint</code> e <code>npm run build</code></td><td><span class="badge-ok">🟢 Passaram</span> · inclui a compilação TypeScript no build.</td></tr>
+<tr><td>Suíte de CI do frontend</td><td><code>npm run test:ci</code></td><td><span class="badge-ok">🟢 451 de 451</span> · zero falhas, cancelamentos ou skips. Resumo TAP validado.</td></tr>
+<tr><td>Guardas do CI</td><td><code>node --test docs/scripts/tests/*.test.mjs</code></td><td><span class="badge-ok">🟢 2 de 2</span></td></tr>
+<tr><td>Viagem direta no início do Gestor</td><td>Serviços do início e da agenda com a mesma resposta fictícia da API</td><td><span class="badge-block">🔴 Regressão reproduzida</span> · o início rejeita o ID de solicitação nulo. A agenda aceita. <a href="#B2">B2</a>.</td></tr>
+</tbody></table></div>
+<p>A pré-auditoria analisou 207 arquivos de código e sinalizou sete bloqueios estáticos. A inspeção descartou os sete alertas. Os dois de SQL interpolado apontam para fragmentos WHERE fixos com valores parametrizados. Os cinco de SQL no serviço SVO apontam para permissões e operações de auditoria.</p>
+<p>O <code>git diff --check</code> do commit encontrou espaços finais e linhas vazias no fim de planos, relatório anterior e fichas. O relatório atualizado passou nessa checagem.</p>
+
+<hr>
+
+<h2 id="r5">5. Foco Obrigatório do(s) Revisor(es) Humano(s) antes do Merge</h2>
+<ul class="check">
+  <li><label><input type="checkbox"> Conferir com perfis personalizados as permissões de histórico, painel e sessão, antes e depois de mudar as concessões na Administração.</label></li>
+  <li><label><input type="checkbox"> Abrir uma agenda com intervalo salvo, recarregar e conferir o mesmo conjunto de viagens. Incluir uma viagem direta.</label></li>
+  <li><label><input type="checkbox"> Registrar e triar uma ocorrência fictícia e seguir o mesmo ID na fila, no despacho autorizado e na consulta da equipe SVO.</label></li>
+  <li><label><input type="checkbox"> Conferir as rotas reais de Auditoria e Agenda. Exercitar teclado, retorno de foco, zoom de 200%, 320 px e leitor de tela.</label></li>
+  <li><label><input type="checkbox"> Conferir a implementação das decisões registradas nos <a href="../plans/qa-lotes-de-correcoes.html#pos-revisao">lotes de correção</a> sobre setor, vínculo de motorista e despacho manual.</label></li>
+</ul>
+<p class="muted">Revisão → padrões do projeto, escopo por perfil, compatibilidade de contratos e preservação histórica.</p>
+
+<hr>
+
+<h2 id="r6">6. Ajustes aplicados após o parecer</h2>
+<p>O parecer original se refere a <code>7eee8c3</code>. Os ajustes de código abaixo estão no commit <code>3742d90</code> da branch <code>feat/qa-telas-e-fluxos</code>, conferido contra <code>origin/develop</code> em <code>4a021a2</code>.</p>
+<p><strong>A1 parcial.</strong> O descarte foi integrado à solicitação de viagem e ao registro SVO. O escopo dos demais formulários segue em aberto.</p>
+<p><strong>A8 parcial.</strong> Os ajustes e os critérios de aceite estão agrupados por fluxo. A divisão em PRs menores e a atribuição de responsáveis seguem em aberto.</p>
+
+<div class="table-scroll" role="region" aria-label="Ajustes por achado" tabindex="0"><table>
+<thead><tr><th scope="col">Achado</th><th scope="col">Ajuste aplicado</th><th scope="col">Critério de aceite</th></tr></thead>
+<tbody>
+<tr><td><a href="#B1">B1</a>, <a href="#A5">A5</a></td><td>As projeções de histórico em motoristas e solicitações exigem as permissões próprias. Os detalhes usam uma prévia limitada e o histórico completo tem paginação. A solicitação e os eventos da prévia vêm do mesmo snapshot de leitura.</td><td>Conferir perfis personalizados com e sem permissões de histórico, escopo próprio e paginação.</td></tr>
+<tr><td><a href="#B2">B2</a>, <a href="#B6">B6</a></td><td>Início e agenda compartilham a leitura de viagens diretas. A agenda ativa usa os filtros da URL e atualiza o endereço quando o operador aplica um recorte.</td><td>Consultar uma lista que inclua viagem direta e abrir o mesmo período por link salvo, recarga e retorno.</td></tr>
+<tr><td><a href="#B3">B3</a>, <a href="#A2">A2</a></td><td>A Central SVO oferece seleção manual na fila autorizada e mantém o reprocessamento automático. Os candidatos usam plantão, integrante habilitado e disponibilidade de viatura, com revalidação transacional e revisão da ocorrência no envio.</td><td>Prosseguir com o mesmo ID da triagem até a ordem e conferir recuperação após mudança concorrente.</td></tr>
+<tr><td><a href="#B4">B4</a>, <a href="#B5">B5</a>, <a href="#A1">A1</a></td><td>Todos os perfis autenticados revalidam identidade e concessões. O Dashboard aplica permissões separadas para leitura geral e SVO. Os formulários de solicitação institucional e registro SVO confirmam o descarte antes do fechamento.</td><td>Alterar concessões com a sessão ativa e conferir rota, menu, descarte e continuidade do preenchimento.</td></tr>
+<tr><td><a href="#A3">A3</a></td><td>O catálogo de contas de motorista usa a mesma concessão de execução de viagens que o vínculo. O seletor segue a regra atual de <code>users:read</code>.</td><td>Exibir contas ativas elegíveis, inclusive de perfis personalizados autorizados a executar viagens.</td></tr>
+<tr><td><a href="#A4">A4</a></td><td>O catálogo <code>auth.sectors</code> está vinculado ao usuário. Na abertura, a solicitação grava o identificador e o nome do setor no snapshot. A migração converte vínculos legados e preserva os snapshots anteriores.</td><td>Alterar o setor do usuário e conferir que o pedido anterior conserva a informação de origem.</td></tr>
+<tr><td><a href="#A5">A5</a>, <a href="#A6">A6</a></td><td>O filtro literal de tipo de veículo usa <code>ILIKE</code> com índice de trigramas. A quantidade de passageiros usa o mesmo teto no pedido e na criação direta de viagem.</td><td>Conferir literalidade de curingas, plano de consulta e rejeição de quantidade acima do limite.</td></tr>
+<tr><td><a href="#A7">A7</a></td><td>A rota publicada de auditoria tem cobertura para as permissões independentes, a ocultação de conteúdo SVO e o retorno de foco. Os filtros validam os limites de <code>BIGINT</code>.</td><td>Abrir o detalhe permitido e percorrer as visões de operações e histórico por registro.</td></tr>
+<tr><td><a href="#A8">A8</a></td><td>O quadro acima agrupa os ajustes por fluxo e registra o aceite de cada grupo.</td><td>A revisão humana do PR pode distribuir a validação por módulo e decidir a ordem de integração.</td></tr>
+</tbody></table></div>
+
+<p>Em uma medição local no PostgreSQL 18 com 100 mil tipos de veículo fictícios e 100 resultados, a consulta passou de 43,4 ms com varredura sequencial para 0,57 ms com o índice de trigramas. A migração usa <code>pg_trgm</code>.</p>
+<p>A atualização a partir de <code>7eee8c3</code> foi testada em uma base descartável. O teste confirmou o vínculo legado, a preservação de um snapshot histórico e a reexecução das migrações.</p>
+<p><strong>Verificação pós-ajustes</strong> · 548 testes do backend e 456 do frontend passaram nas suítes de CI locais, sem falhas ou skips. Tipagem, lint e builds passaram. Testes focados adicionais confirmaram cadastro e vínculo de setor, despacho pela Central publicada, revalidação de permissões e descarte de alterações. A homologação funcional em navegador real, aparelho físico e leitor de tela segue pendente.</p>
+<p>A pré-auditoria estática dos ajustes manteve sete alertas já conferidos como falsos positivos. São dois fragmentos SQL fixos com valores parametrizados e cinco referências a permissões ou operações de auditoria no SVO.</p>
+
+</main>
+</body>
+</html>

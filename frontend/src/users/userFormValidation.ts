@@ -3,6 +3,7 @@ export interface UserFormValues {
   email: string
   password: string
   roleId: string
+  sectorId?: string
   active?: boolean
 }
 

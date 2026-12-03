@@ -43,6 +43,7 @@ function parseTrip(value: unknown): TripAgendaItem {
 export async function listTripAgenda(
   api: ApiRequest,
   filters: { from?: string; to?: string; status?: string } = {},
+  signal?: AbortSignal,
 ): Promise<TripAgendaItem[]> {
   const query = new URLSearchParams()
   if (filters.from) query.set('from', filters.from)
@@ -51,7 +52,7 @@ export async function listTripAgenda(
   const queryString = query.toString()
   let response: Response
   try {
-    response = await api(`/trips${queryString ? `?${queryString}` : ''}`)
+    response = await api(`/trips${queryString ? `?${queryString}` : ''}`, signal ? { signal } : undefined)
   } catch {
     throw new Error('Não foi possível se comunicar com o servidor. Verifique a conexão.')
   }

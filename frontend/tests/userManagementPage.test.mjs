@@ -96,6 +96,7 @@ function createApi(initialUsers = [], options = {}) {
 
   const api = async (path, request = {}) => {
     calls.push({ path, request })
+    if (path === '/users/sectors') return jsonResponse([])
     if (path === '/profiles') return jsonResponse(profiles)
 
     if (request.method !== 'POST' && (path.startsWith('/users?') || path === '/users')) {

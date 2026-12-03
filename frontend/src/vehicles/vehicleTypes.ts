@@ -38,6 +38,7 @@ export interface VehicleFilters {
   category?: VehicleCategory
   operationType?: VehicleOperationType
   view?: 'operational' | 'archived' | 'all'
+  vehicleType?: string
   search?: string
   page?: number
   pageSize?: number

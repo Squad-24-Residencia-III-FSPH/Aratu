@@ -87,7 +87,7 @@ test('seleciona, lê os detalhes e rejeita com justificativa; a solicitação sa
   const user = userEvent.setup()
   mount(auth)
 
-  assert.equal(document.title, 'Solicitações | Aratu')
+  assert.equal(document.title, 'Análise de solicitações — Aratu')
   assert.ok(await screen.findByRole('button', { name: requestDetailsButtonName }))
   await user.click(screen.getByRole('button', { name: requestDetailsButtonName }))
   assert.ok(await screen.findByText('Atividade institucional fictícia'))
@@ -203,9 +203,9 @@ test('preserva o erro da API quando outro Gestor já analisou a solicitação', 
   await user.click(within(dialog).getByRole('button', { name: 'Recusar definitivamente' }))
 
   const error = await within(dialog).findByRole('alert')
-  assert.equal(error.textContent, 'Esta solicitação já foi analisada por outro Gestor.')
-  assert.equal(listCalls, 1)
-  await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+  assert.match(error.textContent, /Esta solicitação já foi analisada por outro Gestor/)
+  await waitFor(() => assert.equal(listCalls, 2))
+  await user.click(within(dialog).getByRole('button', { name: 'Fechar' }))
   const details = await screen.findByRole('dialog', { name: 'Detalhes da solicitação #41' })
   assert.ok(await within(details).findByText('Atividade institucional fictícia'))
 })

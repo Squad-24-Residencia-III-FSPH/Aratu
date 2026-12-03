@@ -10,9 +10,9 @@ import {
   SVO_ORDER_STATUSES, SVO_ORDER_TRANSITIONS, SVO_ORDER_STATUS_AUDIT_OPERATION, SvoOrderServiceError,
 } from '../types/svo-order.types'
 import type {
-  CreateSvoOrderInput, RecordSvoOrderResultInput, SvoOrderCreationResult, SvoOrderSummary, SvoOrderDetail,
-  SvoOrderDetailRow, SvoOrderReadRow, SvoOrderResult, SvoOrderState, SvoOrderStatus, SvoOrderTransition, UpdateSvoOrderStatusInput,
-  SvoDispatchTeamCandidate, SvoAllocationSnapshot,
+  CreateSvoOrderInput, RecordSvoOrderResultInput, SvoDispatchCandidatesResult, SvoOrderCreationResult,
+  SvoOrderSummary, SvoOrderDetail, SvoOrderDetailRow, SvoOrderReadRow, SvoOrderResult, SvoOrderState,
+  SvoOrderStatus, SvoOrderTransition, UpdateSvoOrderStatusInput, SvoDispatchTeamCandidate, SvoAllocationSnapshot,
 } from '../types/svo-order.types'
 
 const CREATE_FIELDS = ['occurrenceId', 'teamId', 'vehicleId', 'expectedRevision', 'reason'] as const
@@ -176,6 +176,33 @@ export class SvoOrdersService {
     private readonly vehicles: Pick<VehiclesRepositoryContract, 'findByIdForUpdate' | 'hasActiveMaintenanceBlock'>,
     private readonly audit: AuditLogger,
   ) {}
+
+  /**
+   * Lista equipes em plantão elegível e viaturas SVO disponíveis com vagas livres para o diálogo de despacho.
+   *
+   * Reaproveita os mesmos critérios de elegibilidade aplicados em `createOrder`, sem conceder
+   * acesso administrativo ao módulo de manutenção para o perfil da Central SVO.
+   *
+   * @param userId - Identificador do operador autenticado.
+   * @returns Equipes em plantão elegível e viaturas disponíveis com cálculo de `availableSlots`.
+   * @throws {SvoOrderServiceError} Se a conta estiver inativa ou sem perfil de escrita SVO.
+   */
+  async listDispatchCandidates(userId: string, permissions?: readonly string[]): Promise<SvoDispatchCandidatesResult> {
+    return this.occurrences.withTransaction(async (client) => {
+      await this.authorizeActor(userId, permissions, ['svo:orders:manage'], client)
+      const time = await this.occurrences.currentTime(client)
+      const eligibleTeams = await this.orders.rankDispatchTeams(time, client)
+      const teams = eligibleTeams.map(({ id, name }) => ({ id, name }))
+      const vehicleRows = await this.orders.listEligibleVehiclesForDispatch(time, client)
+      const vehicles = vehicleRows
+        .map((vehicle) => ({
+          ...vehicle,
+          availableSlots: vehicle.bodyLimit - vehicle.occupyingOrders,
+        }))
+        .filter((vehicle) => vehicle.availableSlots > 0)
+      return { teams, vehicles }
+    })
+  }
 
   /**
    * Consulta a união das equipes com vínculo vigente, sem expor dados pessoais do chamado.

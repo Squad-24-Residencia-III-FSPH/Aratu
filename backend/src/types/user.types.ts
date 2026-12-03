@@ -1,10 +1,18 @@
 import type { UserRole } from './auth'
 
+/** Projeção pública dos setores disponíveis no cadastro de usuários. */
+export interface SectorOption {
+  id: string
+  code: string
+  name: string
+}
+
 /** Dados recebidos pela borda HTTP para cadastrar uma conta de usuário. */
 export interface CreateUserRequest {
   name: string
   email: string
   roleId: string
+  sectorId?: string | null
   password: string
   active?: boolean
 }
@@ -14,6 +22,7 @@ export interface UpdateUserRequest {
   name: string
   email: string
   roleId: string
+  sectorId?: string | null
   revision: number
 }
 
