@@ -33,6 +33,18 @@ const VIEW_OPTIONS = [
   { value: 'archived', label: 'Arquivadas' },
   { value: 'all', label: 'Todas' },
 ]
+const TEAM_DIALOG_ACTIONS_SX = {
+  p: 2,
+  justifyContent: 'center',
+  flexWrap: 'wrap',
+  gap: 1,
+  '& > .MuiButton-root': { minWidth: { xs: '100%', sm: 150 }, maxWidth: { xs: '100%', sm: 220 } },
+}
+const TEAM_DIALOG_BUTTON_SX = {
+  minHeight: 44,
+  minWidth: { xs: '100%', sm: 150 },
+  maxWidth: { xs: '100%', sm: 220 },
+}
 
 function inputDate(instant: string): string {
   const date = new Date(instant)
@@ -168,10 +180,10 @@ export default function SvoTeamsPage() {
   const columns: readonly DataTableColumn<SvoTeamRecord>[] = [
     {
       key: 'team', header: 'Equipe',
-      render: (team) => <Button variant="text" onClick={() => setDetailsTeam(team)} aria-label={`Ver integrantes e plantões da equipe ${team.name}`}
+      render: (team) => <Button color="inherit" variant="text" onClick={() => setDetailsTeam(team)} aria-label={`Ver integrantes e plantões da equipe ${team.name}`}
         sx={{ minHeight: 44, px: 0, textTransform: 'none', textAlign: 'left', justifyContent: 'flex-start' }}>
         <Box component="span" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-          <Box component="strong">{team.name}</Box>
+          <Box component="strong" sx={{ color: 'primary.dark' }}>{team.name}</Box>
           <Typography component="span" variant="body2" color="text.secondary">Equipe #{team.id}</Typography>
         </Box>
       </Button>,
@@ -183,7 +195,7 @@ export default function SvoTeamsPage() {
 
   function renderActions(team: SvoTeamRecord) {
     if (!canManage) return undefined
-    return <RowActionsMenu label={`Ações da equipe ${team.name}`} actions={[
+    return <RowActionsMenu color="primary" label={`Ações da equipe ${team.name}`} actions={[
       { key: 'edit', label: 'Editar nome', onSelect: () => openEdit(team) },
       team.active
         ? { key: 'archive', label: 'Arquivar', danger: true, onSelect: () => openStatusAction(team, 'archive') }
@@ -194,7 +206,7 @@ export default function SvoTeamsPage() {
   return (
     <Box>
       <PageHeader title="Equipes" description="Consulte a operação SVO e gerencie integrantes e períodos de plantão."
-        actions={canManage ? <Button variant="contained" onClick={() => setCreateOpen(true)} sx={{ minHeight: 44 }}>Nova equipe</Button> : undefined} />
+        actions={canManage ? <Button color="primary" variant="contained" onClick={() => setCreateOpen(true)} sx={{ minHeight: 44 }}>Nova equipe</Button> : undefined} />
       {notice && <Alert ref={noticeRef} tabIndex={-1} severity="success" role="status" sx={{ mb: 2 }}>{notice}</Alert>}
       {error && <Alert severity="error" role="alert" sx={{ mb: 2 }}>{error}</Alert>}
       {!canRead ? <StateFeedback kind="forbidden" /> : <>
@@ -205,12 +217,12 @@ export default function SvoTeamsPage() {
           <Box sx={{ width: { xs: '100%', sm: 190 } }}>
             <FormSelect label="Atividade" value={view} onChange={(value) => { setView(value as SvoTeamFilters['view']); setPage(1); setLoading(true); setLoadError('') }} options={VIEW_OPTIONS} />
           </Box>
-          {filtersActive && <Button color="inherit" onClick={() => { setSearch(''); setView('operational'); setPage(1); setLoading(true); setLoadError('') }} sx={{ minHeight: 44 }}>Limpar filtros</Button>}
+          {filtersActive && <Button color="primary" variant="outlined" onClick={() => { setSearch(''); setView('operational'); setPage(1); setLoading(true); setLoadError('') }} sx={{ minHeight: 44, minWidth: { sm: 140 }, alignSelf: { xs: 'stretch', md: 'center' } }}>Limpar filtros</Button>}
         </FilterBar>
 
         {loading && teams === null && <StateFeedback kind="loading" title="Carregando equipes..." />}
-        {!loading && loadError && teams === null && <StateFeedback kind="error" description={loadError} actionLabel="Tentar novamente" onAction={reload} />}
-        {loadError && teams !== null && <StateFeedback kind="partial" description={loadError} actionLabel="Tentar novamente" onAction={reload} />}
+        {!loading && loadError && teams === null && <StateFeedback kind="error" centered description={loadError} actionLabel="Tentar novamente" onAction={reload} />}
+        {loadError && teams !== null && <StateFeedback kind="partial" centered description={loadError} actionLabel="Tentar novamente" onAction={reload} />}
         {loading && teams !== null && <Box role="status" aria-live="polite" sx={{ mb: 2 }}>Atualizando as equipes…</Box>}
 
         {teams && !isCompact && <DataTable
@@ -229,16 +241,16 @@ export default function SvoTeamsPage() {
 
         {teams && isCompact && <Stack spacing={1.5}>
           {teams.items.length === 0 && !loading
-            ? <StateFeedback kind="empty" title={filtersActive ? 'Nenhuma equipe encontrada' : 'Nenhuma equipe em operação'}
+            ? <StateFeedback kind="empty" centered title={filtersActive ? 'Nenhuma equipe encontrada' : 'Nenhuma equipe em operação'}
                 description={filtersActive ? 'Ajuste a busca ou o filtro de atividade para consultar outras equipes.' : 'Cadastre uma equipe para iniciar a gestão dos plantões SVO.'}
                 actionLabel={!filtersActive && canManage ? 'Nova equipe' : undefined} onAction={!filtersActive && canManage ? () => setCreateOpen(true) : undefined} />
-            : teams.items.map((team) => <Card key={team.id} component="article" variant="outlined">
+            : teams.items.map((team) => <Card key={team.id} component="article" variant="outlined" sx={{ borderRadius: 2, transition: 'border-color 150ms ease, box-shadow 150ms ease', '&:hover': { borderColor: 'primary.main', boxShadow: 2 } }}>
               <CardContent sx={{ '&:last-child': { pb: 2 } }}>
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                  <Button variant="text" onClick={() => setDetailsTeam(team)} aria-label={`Ver integrantes e plantões da equipe ${team.name}`}
+                  <Button color="inherit" variant="text" onClick={() => setDetailsTeam(team)} aria-label={`Ver integrantes e plantões da equipe ${team.name}`}
                     sx={{ minHeight: 44, px: 0, textTransform: 'none', justifyContent: 'flex-start', textAlign: 'left' }}>
                     <Box component="span" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-                      <Typography component="span" variant="subtitle1" sx={{ fontWeight: 700 }}>{team.name}</Typography>
+                      <Typography component="span" variant="subtitle1" sx={{ color: 'primary.dark', fontWeight: 700 }}>{team.name}</Typography>
                       <Typography component="span" variant="body2" color="text.secondary">Equipe #{team.id}</Typography>
                     </Box>
                   </Button>
@@ -252,12 +264,12 @@ export default function SvoTeamsPage() {
             </Card>)}
         </Stack>}
 
-        {teams && <Stack component="nav" aria-label="Paginação de equipes SVO" direction="row" sx={{ mt: 2, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
-          <Typography variant="body2" color="text.secondary">{teams.total} equipe(s)</Typography>
-          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-            <Button color="inherit" disabled={teams.page <= 1 || loading} onClick={() => { setPage((current) => Math.max(1, current - 1)); setLoading(true) }} sx={{ minHeight: 44 }}>Anterior</Button>
-            <Typography role="status">Página {teams.page} de {Math.max(1, teams.totalPages)}</Typography>
-            <Button color="inherit" disabled={teams.page >= teams.totalPages || loading} onClick={() => { setPage((current) => current + 1); setLoading(true) }} sx={{ minHeight: 44 }}>Próxima</Button>
+        {teams && <Stack component="nav" aria-label="Paginação de equipes SVO" direction={{ xs: 'column', sm: 'row' }} sx={{ mt: 2, alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ alignSelf: { xs: 'center', sm: 'auto' } }}>{teams.total} equipe(s)</Typography>
+          <Stack direction="row" spacing={1} sx={{ width: { xs: '100%', sm: 'auto' }, alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-end' } }}>
+            <Button color="primary" variant="outlined" disabled={teams.page <= 1 || loading} onClick={() => { setPage((current) => Math.max(1, current - 1)); setLoading(true) }} sx={{ minHeight: 44, minWidth: { xs: 96, sm: 132 } }}>Anterior</Button>
+            <Typography role="status" sx={{ textAlign: 'center', whiteSpace: 'nowrap' }}>Página {teams.page} de {Math.max(1, teams.totalPages)}</Typography>
+            <Button color="primary" variant="contained" disabled={teams.page >= teams.totalPages || loading} onClick={() => { setPage((current) => current + 1); setLoading(true) }} sx={{ minHeight: 44, minWidth: { xs: 96, sm: 132 }, fontWeight: 700 }}>Próxima</Button>
           </Stack>
         </Stack>}
       </>}
@@ -265,9 +277,9 @@ export default function SvoTeamsPage() {
       <Dialog open={createOpen} onClose={closeDialogs} fullScreen={isSmallScreen} fullWidth maxWidth="sm" aria-labelledby="svo-team-create-title">
         <DialogTitle id="svo-team-create-title">Nova equipe</DialogTitle>
         <DialogContent>{dialogError}<FormField label="Nome da equipe" value={createName} onChange={setCreateName} required autoFocus /></DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={closeDialogs} disabled={saving} sx={{ minHeight: 44 }}>Cancelar</Button>
-          <Button variant="contained" disabled={saving || !createName.trim()} onClick={() => { void save(() => createSvoTeam(api, createName), 'Equipe cadastrada.') }} sx={{ minHeight: 44 }}>Salvar equipe</Button>
+        <DialogActions sx={TEAM_DIALOG_ACTIONS_SX}>
+          <Button color="primary" variant="outlined" onClick={closeDialogs} disabled={saving} sx={TEAM_DIALOG_BUTTON_SX}>Cancelar</Button>
+          <Button color="primary" variant="contained" disabled={saving || !createName.trim()} onClick={() => { void save(() => createSvoTeam(api, createName), 'Equipe cadastrada.') }} sx={TEAM_DIALOG_BUTTON_SX}>Salvar equipe</Button>
         </DialogActions>
       </Dialog>
 
@@ -277,11 +289,11 @@ export default function SvoTeamsPage() {
           <FormField label="Nome da equipe" value={teamName} onChange={setTeamName} required autoFocus />
           <FormField label="Motivo da alteração" value={teamReason} onChange={setTeamReason} required multiline minRows={2} helperText="Registrado na auditoria." />
         </Stack></DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={closeDialogs} disabled={saving} sx={{ minHeight: 44 }}>Cancelar</Button>
+        <DialogActions sx={TEAM_DIALOG_ACTIONS_SX}>
+          <Button color="primary" variant="outlined" onClick={closeDialogs} disabled={saving} sx={TEAM_DIALOG_BUTTON_SX}>Cancelar</Button>
           <Button variant="contained" disabled={saving || !teamName.trim() || !teamReason.trim()} onClick={() => editTeam && void save(
             () => updateSvoTeam(api, editTeam, { name: teamName, active: editTeam.active, reason: teamReason }), 'Equipe atualizada.')}
-            sx={{ minHeight: 44 }}>Salvar</Button>
+            sx={TEAM_DIALOG_BUTTON_SX}>Salvar</Button>
         </DialogActions>
       </Dialog>
 
@@ -299,24 +311,29 @@ export default function SvoTeamsPage() {
         onCancel={closeDialogs}
         loading={saving}
         confirmDisabled={!statusReason.trim()}
+        actionsSx={TEAM_DIALOG_ACTIONS_SX}
+        cancelColor="primary"
+        cancelVariant="outlined"
+        cancelSx={TEAM_DIALOG_BUTTON_SX}
+        confirmSx={TEAM_DIALOG_BUTTON_SX}
       >
         {dialogError}<FormField label="Motivo" value={statusReason} onChange={setStatusReason} required multiline minRows={2} helperText="Registrado na auditoria." />
       </ConfirmDialog>
 
       <Dialog open={Boolean(memberTeam)} onClose={closeDialogs} fullScreen={isSmallScreen} fullWidth maxWidth="sm" aria-labelledby="svo-team-member-title">
         <DialogTitle id="svo-team-member-title">Adicionar integrante</DialogTitle>
-        <DialogContent>{dialogError}
+        <DialogContent sx={{ pt: 3 }}>{dialogError}
           {eligibleLoading ? <StateFeedback kind="loading" title="Consultando integrantes elegíveis..." /> : availableMembers.length === 0
             ? <Alert severity="info">Não há contas ativas de Equipe SVO disponíveis para associar.</Alert>
             : <FormSelect label="Conta de integrante SVO" value={memberId} onChange={setMemberId}
                 options={availableMembers.map((member) => ({ value: member.id, label: `${member.name} · ${member.email}` }))}
                 emptyLabel="Selecione uma conta" required />}
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={closeDialogs} disabled={saving} sx={{ minHeight: 44 }}>Cancelar</Button>
-          <Button variant="contained" disabled={saving || eligibleLoading || !memberTeam || !memberId}
+        <DialogActions sx={TEAM_DIALOG_ACTIONS_SX}>
+          <Button color="primary" variant="outlined" onClick={closeDialogs} disabled={saving} sx={TEAM_DIALOG_BUTTON_SX}>Cancelar</Button>
+          <Button color="primary" variant="contained" disabled={saving || eligibleLoading || !memberTeam || !memberId}
             onClick={() => memberTeam && void save(() => addSvoTeamMember(api, memberTeam.id, memberId), 'Integrante associado à equipe.')}
-            sx={{ minHeight: 44 }}>Adicionar</Button>
+            sx={TEAM_DIALOG_BUTTON_SX}>Adicionar</Button>
         </DialogActions>
       </Dialog>
 
@@ -324,7 +341,8 @@ export default function SvoTeamsPage() {
         description={`${removeMember?.member.name ?? 'O integrante'} deixará de ser elegível para novos despachos desta equipe. Ordens em andamento mantêm o vínculo atual.`}
         confirmLabel="Remover integrante" danger loading={saving} confirmDisabled={!removeReason.trim()}
         onCancel={closeDialogs} onConfirm={() => removeMember && void save(
-          () => removeSvoTeamMember(api, removeMember.team.id, removeMember.member.userId, removeReason), 'Integrante removido da composição atual.')}>
+          () => removeSvoTeamMember(api, removeMember.team.id, removeMember.member.userId, removeReason), 'Integrante removido da composição atual.')}
+        actionsSx={TEAM_DIALOG_ACTIONS_SX} cancelColor="primary" cancelVariant="outlined" cancelSx={TEAM_DIALOG_BUTTON_SX} confirmSx={TEAM_DIALOG_BUTTON_SX}>
         {dialogError}<FormField label="Motivo da remoção" value={removeReason} onChange={setRemoveReason} required multiline minRows={2} />
       </ConfirmDialog>
 
@@ -335,14 +353,14 @@ export default function SvoTeamsPage() {
           <FormField label="Fim do plantão" type="datetime-local" value={shiftEnd} onChange={setShiftEnd} required />
           {shiftDraft?.shift && <FormField label="Motivo da alteração" value={shiftReason} onChange={setShiftReason} required multiline minRows={2} />}
         </Stack></DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={closeDialogs} disabled={saving} sx={{ minHeight: 44 }}>Cancelar</Button>
-          <Button variant="contained" disabled={saving || !shiftDraft || !shiftStart || !shiftEnd || Boolean(shiftDraft.shift && !shiftReason.trim())}
+        <DialogActions sx={TEAM_DIALOG_ACTIONS_SX}>
+          <Button color="primary" variant="outlined" onClick={closeDialogs} disabled={saving} sx={TEAM_DIALOG_BUTTON_SX}>Cancelar</Button>
+          <Button color="primary" variant="contained" disabled={saving || !shiftDraft || !shiftStart || !shiftEnd || Boolean(shiftDraft.shift && !shiftReason.trim())}
             onClick={() => shiftDraft && void save(() => shiftDraft.shift
               ? updateSvoShift(api, shiftDraft.team.id, shiftDraft.shift, { startsAt: new Date(shiftStart).toISOString(), endsAt: new Date(shiftEnd).toISOString(), reason: shiftReason })
               : createSvoShift(api, shiftDraft.team.id, { startsAt: new Date(shiftStart).toISOString(), endsAt: new Date(shiftEnd).toISOString() }),
               shiftDraft.shift ? 'Plantão atualizado.' : 'Plantão cadastrado.')}
-            sx={{ minHeight: 44 }}>Salvar plantão</Button>
+            sx={TEAM_DIALOG_BUTTON_SX}>Salvar plantão</Button>
         </DialogActions>
       </Dialog>
 
@@ -350,7 +368,8 @@ export default function SvoTeamsPage() {
         description="O plantão continuará no cadastro para consulta e deixará de tornar a equipe elegível nesse período."
         confirmLabel="Cancelar plantão" danger loading={saving} confirmDisabled={!cancelReason.trim()}
         onCancel={closeDialogs} onConfirm={() => cancelShift && void save(
-          () => cancelSvoShift(api, cancelShift.team.id, cancelShift.shift!, cancelReason), 'Plantão cancelado e preservado no cadastro.') }>
+          () => cancelSvoShift(api, cancelShift.team.id, cancelShift.shift!, cancelReason), 'Plantão cancelado e preservado no cadastro.') }
+        actionsSx={TEAM_DIALOG_ACTIONS_SX} cancelColor="primary" cancelVariant="outlined" cancelSx={TEAM_DIALOG_BUTTON_SX} confirmSx={TEAM_DIALOG_BUTTON_SX}>
         {dialogError}<FormField label="Motivo do cancelamento" value={cancelReason} onChange={setCancelReason} required multiline minRows={2} />
       </ConfirmDialog>
 

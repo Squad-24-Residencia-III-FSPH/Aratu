@@ -61,6 +61,6 @@ export default function SvoOrderDetails({ id, order, loading, error, onRetry, on
             </>}
           </>}
     </DialogContent>
-    <DialogActions><Button onClick={onClose} color="inherit">Fechar detalhes</Button></DialogActions>
+    <DialogActions sx={{ justifyContent: 'center', p: 2 }}><Button onClick={onClose} color="primary" variant="outlined">Fechar detalhes</Button></DialogActions>
   </Dialog>
 }

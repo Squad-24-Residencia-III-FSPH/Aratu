@@ -100,7 +100,7 @@ export default function SvoOrderResultDialog({
           <Typography sx={{ mt: 1 }}>Volte à lista atualizada e escolha novamente a ação disponível.</Typography>
         )}
         {uncertain && (
-          <Button color="inherit" disabled={busy} onClick={onReconcile} sx={{ mt: 1, minHeight: 44 }}>
+          <Button color="primary" variant="outlined" disabled={busy} onClick={onReconcile} sx={{ mt: 1, minHeight: 44 }}>
             {reconciling ? 'Consultando...' : 'Consultar situação'}
           </Button>
         )}

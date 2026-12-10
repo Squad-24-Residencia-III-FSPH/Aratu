@@ -19,9 +19,8 @@ import FuelingsPage from './pages/fuelingsPage/FuelingsPage';
 import MyTripsPage from './pages/myTripsPage/MyTripsPage';
 import TripConfirmationPage from './pages/tripConfirmationPage/TripConfirmationPage';
 import TripAgendaPage from './pages/tripAgendaPage/TripAgendaPage';
-import ScheduleTripPage from './pages/gestor/schedulingPage/ScheduleTripPage';
-import SvoTeamOrdersPage from './pages/svoOrdersPage/SvoTeamOrdersPage';
 import SvoOrdersPage from './pages/svoOrdersPage/SvoOrdersPage';
+import SvoTeamOrdersPage from './pages/svoOrdersPage/SvoTeamOrdersPage';
 import RequestAnalysisPage from './pages/requestAnalysisPage/RequestAnalysisPage';
 import ReportsPage from './pages/reportsPage/ReportsPage';
 import AuditLogsPage from './pages/AuditLogsPage';
@@ -31,6 +30,7 @@ import SvoTeamsPage from './pages/svoTeamsPage/SvoTeamsPage';
 import VehicleDocumentsPage from './pages/vehicleDocumentsPage/VehicleDocumentsPage';
 import FinesPage from './pages/finesPage/FinesPage';
 import StateFeedback from './components/ui/StateFeedback';
+import SvoNotificationsPage from './pages/svoNotificationsPage/SvoNotificationsPage';
 
 function LoginRoute() {
   const { session, authorizationError, refreshAuthorization } = useAuth();
@@ -56,7 +56,7 @@ function ProfileHome({ profile, title }: { profile: Profile | null; title: strin
   if (profile === 'ADMINISTRADOR') return <UserManagementPage />;
   if (profile === 'MOTORISTA') return <MyTripsPage />;
   if (profile === 'SOLICITANTE') return <SolicitacaoPage />;
-  if (profile === 'EQUIPE_SVO') return <SvoTeamOrdersPage />;
+  if (profile === 'EQUIPE_SVO') return <SvoOrdersPage />;
   return <PlaceholderPage title={PROFILE_HOMES[profile].title} />;
 }
 
@@ -111,10 +111,11 @@ function PrivateRoute() {
   if (decision.kind === 'trip-confirmation') return <Layout><TripConfirmationPage /></Layout>;
   if (decision.kind === 'trip-agenda') return <Layout><TripAgendaPage /></Layout>;
   if (decision.kind === 'service-types') return <Layout><ServicesPage /></Layout>;
-  if (decision.kind === 'trip-scheduling') return <Layout><ScheduleTripPage /></Layout>
+  if (decision.kind === 'trip-scheduling') return <Layout><TripAgendaPage initialView="scheduling" /></Layout>
   if (decision.kind === 'dashboard') return <Layout><GestorDashboardPage /></Layout>
   if (decision.kind === 'svo-orders') return <Layout><SvoOrdersPage /></Layout>
   if (decision.kind === 'svo-team-orders') return <Layout><SvoTeamOrdersPage /></Layout>
+  if (decision.kind === 'svo-notifications') return <Layout><SvoNotificationsPage /></Layout>
   if (decision.kind === 'request-analysis') return <Layout><RequestAnalysisPage /></Layout>
   return (
     <Layout>

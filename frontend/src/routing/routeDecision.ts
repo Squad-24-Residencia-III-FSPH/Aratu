@@ -19,6 +19,7 @@ import { REPORTS_PATH } from '../reports/reportTypes.ts'
 import { AUDIT_PATH } from '../services/auditLogs.ts'
 import { FINES_PATH } from '../fines/fineTypes.ts'
 import { VEHICLE_DOCUMENTS_PATH } from '../vehicleDocuments/vehicleDocumentTypes.ts'
+import { SVO_NOTIFICATIONS_PATH } from '../svo/svoNotificationTypes.ts'
 import { REQUEST_ANALYSIS_PATH } from '../requests/requestAccess.ts'
 
 type RouteDecision =
@@ -40,6 +41,7 @@ type RouteDecision =
   | { kind: 'trip-scheduling'; profile: Profile | null }
   | { kind: 'svo-orders'; profile: Profile | null }
   | { kind: 'svo-team-orders'; profile: Profile | null }
+  | { kind: 'svo-notifications'; profile: Profile | null }
   | { kind: 'svo-occurrences'; profile: Profile | null }
   | { kind: 'svo-teams'; profile: Profile | null }
   | { kind: 'vehicle-documents'; profile: Profile | null }
@@ -72,7 +74,12 @@ export function resolveRoute(session: AuthSession | null, path: string, now = Da
     'requests:read:all', 'requests:return', 'requests:reject', 'requests:approve-and-schedule',
   ])) return { kind: 'request-analysis', profile }
 
-  if (path === '/frota/inicio' || path === '/frota/dashboard') {
+  if (path === '/frota/inicio') {
+    return profile === 'GESTOR' && permitted(session, 'dashboard:read')
+      ? { kind: 'home', profile }
+      : { kind: 'redirect', to: home }
+  }
+  if (path === '/frota/dashboard') {
     return permitted(session, 'dashboard:read') ? { kind: 'dashboard', profile } : { kind: 'redirect', to: home }
   }
   if (path === SVO_OCCURRENCES_PATH) {
@@ -85,6 +92,10 @@ export function resolveRoute(session: AuthSession | null, path: string, now = Da
   if (path === SVO_TEAM_ORDERS_PATH) {
     return hasAnyPermission(session, ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'])
       ? { kind: 'svo-team-orders', profile } : { kind: 'redirect', to: home }
+  }
+  if (path === SVO_NOTIFICATIONS_PATH) {
+    return hasAnyPermission(session, ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'])
+      ? { kind: 'svo-notifications', profile } : { kind: 'redirect', to: home }
   }
   if (path === SVO_ORDERS_PATH) {
     return hasAnyPermission(session, ['svo:orders:read:all', 'svo:orders:manage'])

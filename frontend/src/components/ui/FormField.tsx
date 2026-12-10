@@ -18,6 +18,7 @@ export interface FormFieldProps {
   placeholder?: string
   inputMode?: 'text' | 'numeric'
   maxLength?: number
+  min?: number
   autoFocus?: boolean
   /** Permite ao fluxo focar o controle nativo após a abertura do diálogo ou uma validação. */
   inputRef?: Ref<HTMLInputElement | HTMLTextAreaElement>
@@ -76,6 +77,7 @@ export function FormField({
   placeholder,
   inputMode,
   maxLength,
+  min,
   autoFocus,
   inputRef,
   sx,
@@ -111,6 +113,7 @@ export function FormField({
           'aria-invalid': error ? true : undefined,
           'aria-describedby': describedBy,
           ...(maxLength ? { maxLength } : {}),
+          ...(min !== undefined ? { min } : {}),
           ...(inputMode ? { inputMode } : {}),
         },
         inputLabel: {

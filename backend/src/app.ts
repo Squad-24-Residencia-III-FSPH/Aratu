@@ -73,6 +73,9 @@ import { createAuditLogsRouter } from './routes/audit-logs.routes'
 import { DashboardRepository } from './repositories/dashboard.repository'
 import { DashboardService } from './services/dashboard.service'
 import { createDashboardRouter } from './routes/dashboard.routes'
+import { NotificationsRepository } from './repositories/notifications.repository'
+import { NotificationsService } from './services/notifications.service'
+import { createNotificationsRouter } from './routes/notifications.routes'
 
 /**
  * Dependências injetadas para inicialização da aplicação Express do Aratu.
@@ -170,6 +173,10 @@ export function createApp({
     app.use('/audit-logs', createAuditLogsRouter(new AuditLogsService(new AuditLogsRepository(pool)), jwtConfig, currentUsersRepository))
     const dashboardService = new DashboardService(new DashboardRepository(pool), vehicleDocumentAlertDays ?? DEFAULT_VEHICLE_DOCUMENT_ALERT_DAYS)
     app.use('/dashboard', createDashboardRouter(dashboardService, jwtConfig, currentUsersRepository))
+    app.use('/notifications', createNotificationsRouter(
+      new NotificationsService(new NotificationsRepository(pool)),
+      jwtConfig, currentUsersRepository,
+    ))
     app.use('/fines', createFinesRouter(finesService, jwtConfig, currentUsersRepository))
     app.use('/vehicle-documents', createVehicleDocumentsRouter(vehicleDocumentsService, jwtConfig, currentUsersRepository))
     const requestDecisionsService = new RequestDecisionsService(new RequestDecisionsRepository(pool), auditService)

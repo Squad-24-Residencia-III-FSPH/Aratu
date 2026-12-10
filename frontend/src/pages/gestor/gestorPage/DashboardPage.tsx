@@ -11,7 +11,7 @@ import {
   People,
   Speed,
 } from '@mui/icons-material'
-import { Alert, Box, Button, Grid, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Alert, Box, Button, Grid, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, ToggleButton, ToggleButtonGroup, Typography, useTheme } from '@mui/material'
 import { useAuth } from '../../../auth/useAuth'
 import { FormField, FormSelect } from '../../../components/ui/FormField'
 import FilterBar from '../../../components/ui/FilterBar'
@@ -116,7 +116,7 @@ function formatCurrency(value: number): string {
 function sectionEntrance(delay = 0) {
   return {
     animation: `dashboardEntrance 420ms cubic-bezier(0.2, 0.7, 0.2, 1) ${delay}ms both`,
-    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
+    '&:focus-visible': { outline: '2px solid', outlineColor: 'secondary.dark', outlineOffset: 2 },
     '@keyframes dashboardEntrance': {
       from: { opacity: 0, transform: 'translateY(10px)' },
       to: { opacity: 1, transform: 'translateY(0)' },
@@ -135,7 +135,7 @@ function navigateToDashboardSection(id: string) {
 
 const dashboardCardMotion = {
   '& > .MuiCard-root': { transition: 'transform 180ms ease, box-shadow 180ms ease' },
-  '& > .MuiCard-root:hover': { transform: 'translateY(-2px)', boxShadow: '0 8px 20px rgba(69, 35, 8, 0.12)' },
+  '& > .MuiCard-root:hover': { transform: 'translateY(-2px)', boxShadow: 4 },
   '@media (prefers-reduced-motion: reduce)': { '& > .MuiCard-root': { transition: 'none' }, '& > .MuiCard-root:hover': { transform: 'none' } },
 }
 
@@ -215,6 +215,7 @@ const MAINTENANCE_COLUMNS: readonly DataTableColumn<UpcomingMaintenanceRow>[] = 
 /** Painel gerencial com indicadores lidos das APIs da frota e viagens. */
 export default function DashboardPage() {
   const { api } = useAuth()
+  const theme = useTheme()
   const today = toLocalDate(new Date())
   const initialFrom = shiftDate(today, -29)
   const [period, setPeriod] = useState('30days')
@@ -411,9 +412,9 @@ export default function DashboardPage() {
   }))
   const tripVehicleRows = [...(indicators?.vehicles ?? [])].sort((a, b) => b.tripsCount - a.tripsCount).map((vehicle) => ({ label: vehicle.licensePlate, trips: vehicle.tripsCount }))
   const fleetStatusRows = summary ? [
-    { key: 'available', label: 'Disponível', count: summary.fleet.available, color: '#2e7d32' },
-    { key: 'maintenance', label: 'Em manutenção', count: summary.fleet.inMaintenance, color: '#ed6c02' },
-    { key: 'inactive', label: 'Inativo', count: summary.fleet.inactive, color: '#757575' },
+    { key: 'available', label: 'Disponível', count: summary.fleet.available, color: theme.palette.success.main },
+    { key: 'maintenance', label: 'Em manutenção', count: summary.fleet.inMaintenance, color: theme.palette.warning.main },
+    { key: 'inactive', label: 'Inativo', count: summary.fleet.inactive, color: theme.palette.text.disabled },
   ] : []
 
   function selectPeriod(value: string | null) {
@@ -482,7 +483,7 @@ export default function DashboardPage() {
       { id: 'distance', title: 'Quilometragem percorrida', value: `${formatNumber(indicators.totals.kmDriven)} km`, description: 'Viagens concluídas', icon: <Speed /> },
       { id: 'liters', title: 'Combustível abastecido', value: `${formatNumber(indicators.totals.litersFueled, 1)} L`, description: 'Abastecimentos vigentes', icon: <LocalGasStation /> },
       { id: 'fuel-cost', title: 'Gasto com combustível', value: formatCurrency(indicators.totals.fuelCost), description: 'Abastecimentos vigentes', icon: <LocalGasStation /> },
-      { id: 'consumption', title: 'Consumo médio', value: indicators.totals.averageConsumptionKmPerLiter === null ? '—' : `${formatNumber(indicators.totals.averageConsumptionKmPerLiter, 2)} km/L`, description: 'Fórmula pendente de validação', icon: <Speed /> },
+      { id: 'consumption', title: 'Consumo médio', value: indicators.totals.averageConsumptionKmPerLiter === null ? '—' : `${formatNumber(indicators.totals.averageConsumptionKmPerLiter, 2)} km/L`, description: 'Km rodados ÷ litros abastecidos', icon: <Speed /> },
     ] },
     { title: 'Manutenção', cards: [
       { id: 'maintenance-orders', title: 'Ordens de manutenção', value: indicators.totals.maintenanceOrdersOpened, description: 'Registradas no período', icon: <Build /> },
@@ -494,7 +495,7 @@ export default function DashboardPage() {
     ...(indicators.svo ? [{ title: 'SVO', cards: [
       { id: 'svo-opened', title: 'Ordens abertas', value: indicators.svo.ordersOpened, description: 'Abertas no período', icon: <MedicalServices /> },
       { id: 'svo-collected', title: 'Coletas registradas', value: indicators.svo.ordersCollected, description: 'No período', icon: <MedicalServices /> },
-      { id: 'svo-time', title: 'Tempo médio até coleta', value: indicators.svo.averageMinutesToCollection === null ? '—' : `${formatNumber(indicators.svo.averageMinutesToCollection, 1)} min`, description: 'Indicador em validação', icon: <Speed /> },
+      { id: 'svo-time', title: 'Tempo médio até coleta', value: indicators.svo.averageMinutesToCollection === null ? '—' : `${formatNumber(indicators.svo.averageMinutesToCollection, 1)} min`, description: 'Abertura da ordem até coleta registrada', icon: <Speed /> },
     ] }] : []),
   ] : []
 
@@ -542,10 +543,6 @@ export default function DashboardPage() {
 
       {vehiclesError && <StateFeedback kind="partial" title={vehiclesError} actionLabel="Tentar novamente" onAction={() => setRefreshVersion((value) => value + 1)} />}
       {indicatorsError && <StateFeedback kind="error" title={indicatorsError} actionLabel="Tentar novamente" onAction={() => setRefreshVersion((value) => value + 1)} />}
-      {indicators?.pendingValidation.length ? <Alert severity="warning" sx={{ mb: 2 }}>
-        Consumo médio e tempo médio até coleta são indicadores pendentes de validação da regra de cálculo.
-      </Alert> : null}
-
       <Stack component="nav" aria-label="Acesso rápido às seções do dashboard" direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1, mb: 3, ...sectionEntrance(40) }}>
         {DASHBOARD_SECTIONS.map((section) => <Button
           key={section.id}
@@ -554,7 +551,7 @@ export default function DashboardPage() {
           disabled={section.id === 'dashboard-comparison' && !indicators}
           aria-controls={section.id}
           onClick={() => navigateToDashboardSection(section.id)}
-          sx={{ minHeight: 44, px: 2, borderRadius: 6, bgcolor: 'background.paper', '&:hover': { bgcolor: '#fff1e6' } }}
+          sx={{ minHeight: 44, px: 2, borderRadius: 6, bgcolor: 'background.paper', '&:hover': { bgcolor: 'primary.light' } }}
         >{section.label}</Button>)}
       </Stack>
 
@@ -597,7 +594,7 @@ export default function DashboardPage() {
             {indicatorsLoading ? <StateFeedback kind="loading" title="Carregando viagens por período..." /> : indicatorsError ? null : <>
               <Box role="img" aria-label="Gráfico de viagens concluídas por período; os valores também estão na tabela abaixo.">
                 <Suspense fallback={<StateFeedback kind="loading" title="Carregando gráfico de viagens..." />}>
-                  <BarChart height={250} xAxis={[{ data: tripPeriodRows.map((row) => row.label), scaleType: 'band', label: indicators?.activityBucket === 'day' ? 'Dia' : 'Mês' }]} yAxis={[{ label: 'Viagens' }]} series={[{ data: tripPeriodRows.map((row) => row.trips), label: 'Viagens', color: '#FF6B00', valueFormatter: (value) => `${value ?? 0} viagens` }]} margin={{ left: 52, right: 18, top: 24, bottom: 48 }} />
+                  <BarChart height={250} xAxis={[{ data: tripPeriodRows.map((row) => row.label), scaleType: 'band', label: indicators?.activityBucket === 'day' ? 'Dia' : 'Mês' }]} yAxis={[{ label: 'Viagens' }]} series={[{ data: tripPeriodRows.map((row) => row.trips), label: 'Viagens', color: theme.palette.primary.dark, valueFormatter: (value) => `${value ?? 0} viagens` }]} margin={{ left: 52, right: 18, top: 24, bottom: 48 }} />
                 </Suspense>
               </Box>
               <ChartDataTable title="Dados do gráfico de viagens por período" headers={['Período', 'Dias', 'Viagens']} rows={tripPeriodRows.map((row) => [row.label, row.days, row.trips])} />
@@ -624,7 +621,7 @@ export default function DashboardPage() {
             <Typography id="trips-vehicle-title" component="h2" variant="subtitle1" sx={{ fontWeight: 700 }}>Viagens por veículo</Typography>
             <Typography variant="body2" color="text.secondary">Comparação no período selecionado.</Typography>
             {indicatorsLoading ? <StateFeedback kind="loading" title="Carregando indicadores por veículo..." /> : indicatorsError ? null : <>
-              <Box role="img" aria-label="Gráfico de viagens por veículo; os mesmos valores estão disponíveis na tabela logo abaixo."><Suspense fallback={<StateFeedback kind="loading" title="Carregando gráfico por veículo..." />}><BarChart layout="horizontal" height={Math.max(260, tripVehicleRows.length * 22)} xAxis={[{ label: 'Viagens' }]} yAxis={[{ data: tripVehicleRows.map((row) => row.label), scaleType: 'band', label: 'Veículo' }]} series={[{ data: tripVehicleRows.map((row) => row.trips), label: 'Viagens', color: '#b94700', valueFormatter: (value) => `${value ?? 0} viagens` }]} margin={{ left: 110, right: 22, top: 20, bottom: 38 }} /></Suspense></Box>
+              <Box role="img" aria-label="Gráfico de viagens por veículo; os mesmos valores estão disponíveis na tabela logo abaixo."><Suspense fallback={<StateFeedback kind="loading" title="Carregando gráfico por veículo..." />}><BarChart layout="horizontal" height={Math.max(260, tripVehicleRows.length * 22)} xAxis={[{ label: 'Viagens' }]} yAxis={[{ data: tripVehicleRows.map((row) => row.label), scaleType: 'band', label: 'Veículo' }]} series={[{ data: tripVehicleRows.map((row) => row.trips), label: 'Viagens', color: theme.palette.primary.dark, valueFormatter: (value) => `${value ?? 0} viagens` }]} margin={{ left: 110, right: 22, top: 20, bottom: 38 }} /></Suspense></Box>
               <ChartDataTable title="Dados do gráfico de viagens por veículo" headers={['Veículo', 'Viagens']} rows={tripVehicleRows.map((row) => [row.label, row.trips])} />
             </>}
           </Paper>
@@ -634,7 +631,7 @@ export default function DashboardPage() {
             <Typography id="fuel-chart-title" component="h2" variant="subtitle1" sx={{ fontWeight: 700 }}>Combustível</Typography>
             <Typography variant="body2" color="text.secondary">Gasto com abastecimentos vigentes · {formattedAppliedPeriod}</Typography>
             {indicatorsLoading ? <StateFeedback kind="loading" title="Carregando histórico de combustível..." /> : indicatorsError ? null : <>
-              <Box role="img" aria-label="Gráfico do gasto com combustível por período; os valores estão na tabela abaixo."><Suspense fallback={<StateFeedback kind="loading" title="Carregando gráfico de combustível..." />}><BarChart height={210} xAxis={[{ data: fuelPeriodRows.map((row) => row.label), scaleType: 'band', label: indicators?.activityBucket === 'day' ? 'Dia' : 'Mês' }]} yAxis={[{ label: 'Reais' }]} series={[{ data: fuelPeriodRows.map((row) => row.cost), label: 'Gasto (R$)', color: '#ff9b54', valueFormatter: (value) => formatCurrency(value ?? 0) }]} margin={{ left: 58, right: 16, top: 20, bottom: 42 }} /></Suspense></Box>
+              <Box role="img" aria-label="Gráfico do gasto com combustível por período; os valores estão na tabela abaixo."><Suspense fallback={<StateFeedback kind="loading" title="Carregando gráfico de combustível..." />}><BarChart height={210} xAxis={[{ data: fuelPeriodRows.map((row) => row.label), scaleType: 'band', label: indicators?.activityBucket === 'day' ? 'Dia' : 'Mês' }]} yAxis={[{ label: 'Reais' }]} series={[{ data: fuelPeriodRows.map((row) => row.cost), label: 'Gasto (R$)', color: theme.palette.secondary.main, valueFormatter: (value) => formatCurrency(value ?? 0) }]} margin={{ left: 58, right: 16, top: 20, bottom: 42 }} /></Suspense></Box>
               <ChartDataTable title="Dados do gráfico de combustível por período" headers={['Período', 'Gasto']} rows={fuelPeriodRows.map((row) => [row.label, formatCurrency(row.cost)])} />
             </>}
           </Paper>
@@ -644,8 +641,8 @@ export default function DashboardPage() {
             <Typography id="maintenance-chart-title" component="h2" variant="subtitle1" sx={{ fontWeight: 700 }}>Manutenções</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Ordens registradas no período selecionado</Typography>
             <Grid container spacing={1.5}>
-              <Grid size={{ xs: 6 }}><Paper variant="outlined" sx={{ p: 1.5, bgcolor: '#f0fdf4', borderColor: '#dcfce7' }}><Typography variant="h6" sx={{ color: '#166534', fontWeight: 700 }}>{indicatorsLoading ? '—' : formatNumber(indicators?.totals.preventiveMaintenanceOrdersOpened ?? 0)}</Typography><Typography variant="body2" sx={{ color: '#166534' }}>Preventivas</Typography></Paper></Grid>
-              <Grid size={{ xs: 6 }}><Paper variant="outlined" sx={{ p: 1.5, bgcolor: '#fffbeb', borderColor: '#fef3c7' }}><Typography variant="h6" sx={{ color: '#92400e', fontWeight: 700 }}>{indicatorsLoading ? '—' : formatNumber(indicators?.totals.correctiveMaintenanceOrdersOpened ?? 0)}</Typography><Typography variant="body2" sx={{ color: '#92400e' }}>Corretivas</Typography></Paper></Grid>
+              <Grid size={{ xs: 6 }}><Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'success.light', borderColor: 'success.light' }}><Typography variant="h6" sx={{ color: 'success.dark', fontWeight: 700 }}>{indicatorsLoading ? '—' : formatNumber(indicators?.totals.preventiveMaintenanceOrdersOpened ?? 0)}</Typography><Typography variant="body2" sx={{ color: 'success.dark' }}>Preventivas</Typography></Paper></Grid>
+              <Grid size={{ xs: 6 }}><Paper variant="outlined" sx={{ p: 1.5, bgcolor: 'warning.light', borderColor: 'warning.light' }}><Typography variant="h6" sx={{ color: 'warning.dark', fontWeight: 700 }}>{indicatorsLoading ? '—' : formatNumber(indicators?.totals.correctiveMaintenanceOrdersOpened ?? 0)}</Typography><Typography variant="body2" sx={{ color: 'warning.dark' }}>Corretivas</Typography></Paper></Grid>
             </Grid>
             {indicatorsError && <Typography variant="body2" color="error" sx={{ mt: 1 }}>{indicatorsError}</Typography>}
           </Paper>
@@ -660,28 +657,28 @@ export default function DashboardPage() {
         {indicatorsError && <StateFeedback kind="error" title={indicatorsError} actionLabel="Tentar novamente" onAction={() => setRefreshVersion((value) => value + 1)} />}
         {indicatorsLoading ? <StateFeedback kind="loading" title="Carregando histórico da operação..." /> : indicators && <Grid container spacing={2}>
           <Grid size={{ xs: 12, lg: 6 }}><TrendChart title="Manutenções abertas e concluídas" data={historyRows} series={[
-            { label: 'Abertas', color: '#FF6B00', values: historyRows.map((row) => row.maintenanceOpened) },
-            { label: 'Concluídas', color: '#2e7d32', values: historyRows.map((row) => row.maintenanceClosed) },
+            { label: 'Abertas', color: theme.palette.primary.dark, values: historyRows.map((row) => row.maintenanceOpened) },
+            { label: 'Concluídas', color: theme.palette.success.main, values: historyRows.map((row) => row.maintenanceClosed) },
           ]} /></Grid>
           <Grid size={{ xs: 12, lg: 6 }}><TrendChart title="Solicitações de viagem" data={historyRows} series={[
-            { label: 'Criadas', color: '#FF6B00', values: historyRows.map((row) => row.requestsCreated) },
-            { label: 'Aprovadas', color: '#2e7d32', values: historyRows.map((row) => row.requestsApproved) },
-            { label: 'Rejeitadas', color: '#d32f2f', values: historyRows.map((row) => row.requestsRejected) },
-            { label: 'Agendadas', color: '#1976d2', values: historyRows.map((row) => row.requestsScheduled) },
-            { label: 'Canceladas', color: '#757575', values: historyRows.map((row) => row.requestsCanceled) },
+            { label: 'Criadas', color: theme.palette.primary.dark, values: historyRows.map((row) => row.requestsCreated) },
+            { label: 'Aprovadas', color: theme.palette.success.main, values: historyRows.map((row) => row.requestsApproved) },
+            { label: 'Rejeitadas', color: theme.palette.error.main, values: historyRows.map((row) => row.requestsRejected) },
+            { label: 'Agendadas', color: theme.palette.info.main, values: historyRows.map((row) => row.requestsScheduled) },
+            { label: 'Canceladas', color: theme.palette.text.disabled, values: historyRows.map((row) => row.requestsCanceled) },
           ]} /></Grid>
           <Grid size={{ xs: 12, lg: 6 }}><TrendChart title="Eventos de multas" data={historyRows} series={[
-            { label: 'Registradas', color: '#FF6B00', values: historyRows.map((row) => row.finesRegistered) },
-            { label: 'Pagas', color: '#2e7d32', values: historyRows.map((row) => row.finesPaid) },
-            { label: 'Contestadas', color: '#ed6c02', values: historyRows.map((row) => row.finesContested) },
+            { label: 'Registradas', color: theme.palette.primary.dark, values: historyRows.map((row) => row.finesRegistered) },
+            { label: 'Pagas', color: theme.palette.success.main, values: historyRows.map((row) => row.finesPaid) },
+            { label: 'Contestadas', color: theme.palette.warning.main, values: historyRows.map((row) => row.finesContested) },
           ]} /></Grid>
           <Grid size={{ xs: 12, lg: 6 }}><TrendChart title={appliedFilters.vehicleId ? 'Atividade de motoristas · toda a frota' : 'Atividade de motoristas'} data={historyRows} series={[
-            { label: 'Cadastros', color: '#FF6B00', values: historyRows.map((row) => row.driversCreated) },
-            { label: 'Mudanças de situação', color: '#1976d2', values: historyRows.map((row) => row.driversStatusChanged) },
+            { label: 'Cadastros', color: theme.palette.primary.dark, values: historyRows.map((row) => row.driversCreated) },
+            { label: 'Mudanças de situação', color: theme.palette.info.main, values: historyRows.map((row) => row.driversStatusChanged) },
           ]} /></Grid>
           <Grid size={{ xs: 12, lg: 6 }}><TrendChart title="Documentos de veículos" data={historyRows} series={[
-            { label: 'Registrados', color: '#FF6B00', values: historyRows.map((row) => row.documentsRegistered) },
-            { label: 'Renovados', color: '#2e7d32', values: historyRows.map((row) => row.documentsRenewed) },
+            { label: 'Registrados', color: theme.palette.primary.dark, values: historyRows.map((row) => row.documentsRegistered) },
+            { label: 'Renovados', color: theme.palette.success.main, values: historyRows.map((row) => row.documentsRenewed) },
           ]} /></Grid>
         </Grid>}
       </Box>

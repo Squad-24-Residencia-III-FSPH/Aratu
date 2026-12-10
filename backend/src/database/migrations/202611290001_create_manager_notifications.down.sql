@@ -1,0 +1,11 @@
+DROP TRIGGER IF EXISTS svo_occurrence_manager_notifications ON svo.occurrence_events;
+DROP FUNCTION IF EXISTS svo.notify_manager_occurrence_event();
+DROP TRIGGER IF EXISTS trip_event_manager_notifications ON trip.trip_events;
+DROP FUNCTION IF EXISTS trip.notify_manager_trip_event();
+DROP TRIGGER IF EXISTS trip_request_manager_notifications ON trip.request_events;
+DROP FUNCTION IF EXISTS trip.notify_manager_request_event();
+DROP FUNCTION IF EXISTS auth.notify_gestores(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT);
+DROP FUNCTION IF EXISTS auth.manager_review_sla_hours();
+DROP INDEX IF EXISTS auth.auth_notifications_user_unread;
+DROP INDEX IF EXISTS auth.auth_notifications_user_feed;
+DROP TABLE IF EXISTS auth.notifications;

@@ -183,7 +183,7 @@ test('IT-DASHBOARD-01: indicadores por veículo batem com os valores calculados 
     maintenanceOrdersOpened: 0, preventiveMaintenanceOrdersOpened: 0, correctiveMaintenanceOrdersOpened: 0,
     vehiclesWithCorrectiveMaintenance: 0, maintenanceCost: 500,
   })
-  assert.deepEqual(body.pendingValidation, ['averageConsumptionKmPerLiter', 'svo.averageMinutesToCollection'])
+  assert.deepEqual(body.pendingValidation, [])
 })
 
 test('IT-DASHBOARD-02: viagem em andamento (km final nulo) não entra no km nem na média', async () => {
@@ -231,7 +231,7 @@ test('IT-DASHBOARD-06: indicadores do SVO (ordens, ocupação e tempo até a col
   const summary = await get<DashboardSummary>('/dashboard/summary')
   assert.deepEqual(summary.body.svo, { ordersInProgress: 1, vehicles: { total: 2, busy: 1, occupancyRate: 50 } })
   const indicators = await get<DashboardIndicators>(`/dashboard/indicators?${PERIOD}`)
-  assert.deepEqual(indicators.body.svo, { ordersOpened: 3, ordersCollected: 2, averageMinutesToCollection: 60 })
+  assert.deepEqual(indicators.body.svo, { ordersOpened: 3, ordersCollected: 2, averageMinutesToCollection: 22.5 })
 })
 
 test('IT-DASHBOARD-07: só GESTOR e ADMINISTRADOR acessam; demais perfis 403 e sem token 401', async () => {

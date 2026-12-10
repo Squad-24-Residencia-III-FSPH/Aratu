@@ -1,6 +1,7 @@
 import { createContext, useContext, useId } from 'react'
 import type { ReactNode } from 'react'
 import { Box, Card, CardActions, CardContent, Typography } from '@mui/material'
+import type { SxProps, Theme } from '@mui/material/styles'
 
 interface EntityCardContextValue {
   titleId: string
@@ -17,6 +18,8 @@ function useEntityCard(part: string): EntityCardContextValue {
 
 export interface EntityCardProps {
   children: ReactNode
+  /** Destaca o item prioritário sem alterar a estrutura ou o comportamento do card. */
+  highlighted?: boolean
 }
 
 /**
@@ -26,14 +29,17 @@ export interface EntityCardProps {
  * descrito pela situação (`aria-describedby`), ambos ligados por `useId()`. Não faz I/O
  * nem conhece regras de domínio; quem usa decide o conteúdo e as ações.
  */
-export function EntityCard({ children }: EntityCardProps) {
+export function EntityCard({ children, highlighted = false }: EntityCardProps) {
   const uniqueId = useId()
   const titleId = `${uniqueId}-title`
   const statusId = `${uniqueId}-status`
 
   return (
     <EntityCardContext.Provider value={{ titleId, statusId }}>
-      <Card component="article" variant="outlined" aria-labelledby={titleId} aria-describedby={statusId} sx={{ mb: 1.5 }}>
+      <Card component="article" variant="outlined" aria-labelledby={titleId} aria-describedby={statusId} sx={{
+        mb: 1.5,
+        ...(highlighted ? { borderColor: 'primary.main', borderLeftWidth: 4 } : {}),
+      }}>
         {children}
       </Card>
     </EntityCardContext.Provider>
@@ -76,9 +82,15 @@ function EntityCardBody({ children }: { children: ReactNode }) {
   return <CardContent sx={{ py: 1.5, overflowWrap: 'anywhere' }}>{children}</CardContent>
 }
 
-function EntityCardActions({ children }: { children: ReactNode }) {
+interface EntityCardActionsProps {
+  children: ReactNode
+  /** Ajusta a distribuição das ações para listas que precisam de alinhamento central. */
+  sx?: SxProps<Theme>
+}
+
+function EntityCardActions({ children, sx }: EntityCardActionsProps) {
   useEntityCard('Actions')
-  return <CardActions sx={{ px: 2, pb: 2, pt: 0, flexWrap: 'wrap', gap: 1 }}>{children}</CardActions>
+  return <CardActions sx={[{ px: 2, pb: 2, pt: 0, flexWrap: 'wrap', gap: 1 }, ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}>{children}</CardActions>
 }
 
 EntityCard.Header = EntityCardHeader

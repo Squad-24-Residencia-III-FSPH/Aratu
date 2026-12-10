@@ -4,6 +4,7 @@ import EventAvailableIcon from '@mui/icons-material/EventAvailable'
 import { Link as RouterLink } from 'react-router-dom'
 import { useAuth } from '../../../auth/useAuth'
 import { hasPermission } from '../../../auth/access'
+import DestinationMapPicker from '../../../components/ui/DestinationMapPicker'
 import { FormField, FormSelect } from '../../../components/ui/FormField'
 import PageHeader from '../../../components/ui/PageHeader'
 import StateFeedback from '../../../components/ui/StateFeedback'
@@ -27,6 +28,26 @@ function formatError(error: unknown): string {
 
 function operationalIso(value: string): string | null {
   try { return value ? operationalDateTimeToIso(value) : null } catch { return null }
+}
+
+function describeUnavailableDrivers(drivers: readonly DriverAvailability[] | null): string {
+  if (!drivers?.length) {
+    return 'Não há motoristas ativos para consultar. Confira os cadastros e tente novamente.'
+  }
+
+  const reasonMessages: Readonly<Record<DriverAvailability['reasons'][number], string>> = {
+    AWAY: 'há motoristas afastados',
+    INACTIVE: 'há motoristas inativos',
+    ACCOUNT_UNAVAILABLE: 'há motoristas sem conta ativa com permissão para executar viagens',
+    CNH_EXPIRED: 'há CNHs vencidas ou que vencem antes do fim do período',
+    CONFLICT: 'há conflitos com outras viagens no período',
+  }
+  const reasons = [...new Set(drivers.flatMap((driver) => driver.reasons))]
+  const explanations = reasons.map((reason) => reasonMessages[reason])
+
+  return explanations.length
+    ? `Nenhum motorista está elegível: ${explanations.join('; ')}. Ajuste o cadastro ou o período e consulte novamente.`
+    : 'Ajuste o período e consulte novamente.'
 }
 
 /** Cria viagem operacional por iniciativa do Gestor, sem associar solicitação. */
@@ -109,6 +130,16 @@ export default function DirectTripPage() {
 
   const availableVehicles = vehicleAvailability?.filter((vehicle) => vehicle.available && vehicle.seats >= passengerCount) ?? []
   const availableDrivers = driverAvailability?.filter((driver) => driver.available) ?? []
+  const allocationReady = availabilityState === 'ready' && validPeriod && Boolean(serviceId)
+  const availabilityPrompt = !serviceId
+    ? 'Selecione o tipo de serviço para consultar os recursos.'
+    : !validPeriod
+      ? 'Informe um início e término válidos para consultar os recursos.'
+      : availabilityState === 'loading'
+        ? 'Aguarde a consulta de disponibilidade.'
+        : availabilityState === 'error' || availabilityState === 'partial'
+          ? 'Tente novamente para liberar a seleção dos recursos.'
+          : 'Selecione um recurso disponível.'
   const selectedVehicleIsAvailable = availableVehicles.some((vehicle) => vehicle.id === vehicleId)
   const selectedDriverIsAvailable = availableDrivers.some((driver) => driver.id === driverId)
   const validPassengers = Number.isSafeInteger(passengerCount) && passengerCount > 0
@@ -207,8 +238,8 @@ export default function DirectTripPage() {
               <FormField label="Quantidade de passageiros" type="number" value={passengers}
                 onChange={(value) => { updateForm(() => setPassengers(value)); setVehicleId('') }} required disabled={submitting}
                 inputMode="numeric" />
-              <FormField label="Origem" value={origin} onChange={(value) => updateForm(() => setOrigin(value))} required disabled={submitting} />
-              <FormField label="Destino" value={destination} onChange={(value) => updateForm(() => setDestination(value))} required disabled={submitting} />
+              <DestinationMapPicker label="Origem" value={origin} onChange={(value) => updateForm(() => setOrigin(value))} disabled={submitting} />
+              <DestinationMapPicker value={destination} onChange={(value) => updateForm(() => setDestination(value))} disabled={submitting} />
               <FormField label="Finalidade" value={purpose} onChange={(value) => updateForm(() => setPurpose(value))} required disabled={submitting} />
               <FormField label="Necessidades especiais" value={specialRequirements}
                 onChange={(value) => {
@@ -257,25 +288,31 @@ export default function DirectTripPage() {
                 setAvailabilityState('loading')
                 setAvailabilityRefresh((value) => value + 1)
               }} sx={{ mt: 2 }} />}
-            {validPeriod && availabilityState === 'ready' && <Stack spacing={2} sx={{ mt: 2 }}>
+            <Stack spacing={2} sx={{ mt: 2 }}>
               <FormSelect label="Veículo compatível e disponível" value={vehicleId}
                 onChange={(value) => { setVehicleId(value); setSubmitError('') }}
                 options={availableVehicles.map((vehicle) => ({ value: vehicle.id,
                   label: `${vehicle.licensePlate} — ${[vehicle.brand, vehicle.model].filter(Boolean).join(' ') || 'Veículo'} (${vehicle.seats} lugares)` }))}
-                emptyLabel="Selecione um veículo" disabled={!availableVehicles.length || submitting}
-                helperText="A lista considera compatibilidade e capacidade para os passageiros informados." />
-              {!availableVehicles.length && <StateFeedback kind="empty" title="Nenhum veículo compatível disponível"
+                emptyLabel={allocationReady && availableVehicles.length ? 'Selecione um veículo' : availabilityPrompt}
+                disabled={!allocationReady || !availableVehicles.length || submitting}
+                helperText={allocationReady
+                  ? 'A lista considera compatibilidade e capacidade para os passageiros informados.'
+                  : availabilityPrompt} />
+              {allocationReady && !availableVehicles.length && <StateFeedback kind="empty" title="Nenhum veículo compatível disponível"
                 description={vehicleAvailability?.some((vehicle) => vehicle.available && vehicle.seats < passengerCount)
                   ? `Nenhum veículo disponível comporta os ${passengerCount} passageiros informados.`
                   : 'Ajuste o período ou escolha outro tipo de serviço.'} />}
               <FormSelect label="Motorista disponível" value={driverId}
                 onChange={(value) => { setDriverId(value); setSubmitError('') }}
                 options={availableDrivers.map((driver) => ({ value: driver.id, label: driver.name }))}
-                emptyLabel="Selecione um motorista" disabled={!availableDrivers.length || submitting}
-                helperText="A lista considera afastamentos, validade da CNH e conflitos de agenda." />
-              {!availableDrivers.length && <StateFeedback kind="empty" title="Nenhum motorista disponível"
-                description="Ajuste o período e consulte novamente." />}
-            </Stack>}
+                emptyLabel={allocationReady && availableDrivers.length ? 'Selecione um motorista' : availabilityPrompt}
+                disabled={!allocationReady || !availableDrivers.length || submitting}
+                helperText={allocationReady
+                  ? 'A lista considera afastamentos, validade da CNH e conflitos de agenda.'
+                  : availabilityPrompt} />
+              {allocationReady && !availableDrivers.length && <StateFeedback kind="empty" title="Nenhum motorista disponível"
+                description={describeUnavailableDrivers(driverAvailability)} />}
+            </Stack>
             {submitError && <Alert severity="error" role="alert" sx={{ mt: 2 }}>{submitError}</Alert>}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 2 }}>
               <Button variant="contained" startIcon={<EventAvailableIcon aria-hidden="true" />} onClick={() => void submit()}

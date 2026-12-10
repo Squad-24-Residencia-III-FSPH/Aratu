@@ -1,7 +1,6 @@
 import {
   DASHBOARD_MAX_PERIOD_DAYS,
   DashboardError,
-  PENDING_VALIDATION_INDICATORS,
 } from '../types/dashboard.types'
 import type {
   DashboardIndicators,
@@ -72,8 +71,8 @@ export class DashboardService {
   /**
    * Indicadores de uso e custo por veículo no período `[from, to)`, com totais e bloco do SVO quando permitido.
    *
-   * Consumo médio e tempo até a coleta são propostas ainda não validadas pelo cliente e vêm listados em
-   * `pendingValidation`.
+   * Consumo médio usa a quilometragem das viagens concluídas dividida pelos litros abastecidos no período.
+   * O tempo de coleta do SVO considera o intervalo entre abertura da ordem e coleta registrada.
    *
    * @throws {DashboardError} 400 período ou veículo inválido; 404 veículo inexistente.
    */
@@ -92,11 +91,10 @@ export class DashboardService {
       activitySeries,
       vehicles: rows.map(({ totals: _totals, ...vehicle }) => vehicle),
       totals: rows[0]?.totals ?? EMPTY_TOTALS,
-      pendingValidation: [PENDING_VALIDATION_INDICATORS.averageConsumption],
+      pendingValidation: [],
     }
     if (canSeeSvo(permissions)) {
       indicators.svo = await this.repository.svoIndicators(period, vehicleId)
-      indicators.pendingValidation.push(PENDING_VALIDATION_INDICATORS.svoTimeToCollection)
     }
     return indicators
   }

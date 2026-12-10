@@ -21,7 +21,8 @@ const STORAGE_CLEANUP_FAILED = 'O navegador impediu a limpeza da sessão. Limpe 
 
 function initialSession(): AuthSession | null {
   const storedSession = readSession()
-  if (storedSession || !import.meta.env.DEV || new URLSearchParams(window.location.search).get('preview') !== 'gestor') {
+  const preview = new URLSearchParams(window.location.search).get('preview')
+  if (storedSession || !import.meta.env.DEV || !['gestor', 'solicitante', 'equipe-svo'].includes(preview ?? '')) {
     return storedSession
   }
 
@@ -29,15 +30,22 @@ function initialSession(): AuthSession | null {
   const encode = (value: object) => btoa(JSON.stringify(value))
     .replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_')
   const header = encode({ alg: 'HS256', typ: 'JWT' })
-  const payload = encode({ id: 'local-preview', role: 'GESTOR', exp: Math.floor(Date.now() / 1000) + 3600 })
+  const isRequesterPreview = preview === 'solicitante'
+  const isSvoTeamPreview = preview === 'equipe-svo'
+  const role = isRequesterPreview ? 'SOLICITANTE' : isSvoTeamPreview ? 'EQUIPE_SVO' : 'GESTOR'
+  const payload = encode({ id: `local-preview-${role.toLowerCase()}`, role, exp: Math.floor(Date.now() / 1000) + 3600 })
   return {
-    token: `${header}.${payload}.preview`, nome: 'Prévia do Gestor', perfil: 'GESTOR',
-    permissions: [
+    token: `${header}.${payload}.preview`,
+    nome: isRequesterPreview ? 'Prévia do Solicitante' : isSvoTeamPreview ? 'Prévia da Equipe SVO' : 'Prévia do Gestor',
+    perfil: role,
+    permissions: isRequesterPreview ? ['requests:read:own', 'requests:create', 'requests:resubmit:own'] : isSvoTeamPreview ? [
+      'svo:orders:read:assigned', 'svo:orders:update:assigned', 'svo:orders:result:assigned',
+    ] : [
       'dashboard:read', 'requests:read:all', 'requests:approve-and-schedule', 'requests:return', 'requests:reject',
       'trips:availability:read', 'trips:read:all', 'trips:create-direct', 'trips:confirm',
-      'vehicles:read', 'drivers:read', 'services:read', 'maintenance:read', 'fuelings:read',
+      'vehicles:read', 'vehicle-documents:read', 'fines:read', 'drivers:read', 'services:read', 'maintenance:read', 'fuelings:read',
       'svo:occurrences:read', 'svo:teams:read', 'svo:orders:read:all', 'reports:read:trips', 'audit:read',
-    ], homePath: '/frota/inicio',
+    ], homePath: isRequesterPreview ? '/solicitacoes/minhas' : isSvoTeamPreview ? '/svo/ordens' : '/frota/inicio',
   }
 }
 

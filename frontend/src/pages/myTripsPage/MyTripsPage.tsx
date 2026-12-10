@@ -53,6 +53,7 @@ function MyTripsContent() {
   }, [result])
 
   const visible = trips.trips ? selectTrips(trips.trips, filter, trips.now) : []
+  const priorityTrip = visible.find((trip) => trip.status === 'IN_PROGRESS') ?? visible[0]
   const actionsBlocked = trips.stale || trips.submitting
 
   function renderContent() {
@@ -68,7 +69,8 @@ function MyTripsContent() {
       }
       return <StateFeedback kind="empty" title="Nenhuma viagem pendente" description="Quando o gestor agendar uma viagem para você, ela aparecerá aqui." actionLabel="Atualizar" onAction={trips.refresh} />
     }
-    return visible.map((trip) => <TripCard key={trip.id} trip={trip} disabled={actionsBlocked} onAction={() => trips.openExecution(trip.id, NEXT_ACTION[trip.status])} />)
+    return visible.map((trip) => <TripCard key={trip.id} trip={trip} highlighted={trip.id === priorityTrip?.id}
+      disabled={actionsBlocked} onAction={() => trips.openExecution(trip.id, NEXT_ACTION[trip.status])} />)
   }
 
   return (
@@ -81,7 +83,7 @@ function MyTripsContent() {
             <Box sx={{ minWidth: { sm: 220 }, flex: { xs: '1 1 100%', sm: '0 0 auto' } }}>
               <FormSelect label="Exibir" value={filter} onChange={(value) => { if (isTripFilter(value)) setFilter(value) }} options={FILTER_OPTIONS} />
             </Box>
-            <Button variant="outlined" color="inherit" onClick={trips.refresh} disabled={trips.loading} sx={{ minHeight: 44 }}>
+            <Button variant="outlined" color="primary" onClick={trips.refresh} disabled={trips.loading} sx={{ minHeight: 44 }}>
               {trips.loading && trips.trips !== null ? 'Atualizando...' : 'Atualizar'}
             </Button>
           </>
@@ -124,20 +126,24 @@ function MyTripsContent() {
 
 interface TripCardProps {
   trip: DriverTrip
+  highlighted: boolean
   disabled: boolean
   onAction: () => void
 }
 
-function TripCard({ trip, disabled, onAction }: TripCardProps) {
+function TripCard({ trip, highlighted, disabled, onAction }: TripCardProps) {
   const action = NEXT_ACTION[trip.status]
   return (
-    <EntityCard>
+    <EntityCard highlighted={highlighted}>
       <EntityCard.Header title={trip.destination}>
         <EntityCard.Status>
           <StatusChip label={TRIP_STATUS_LABELS[trip.status]} tone={TRIP_STATUS_TONES[trip.status]} />
         </EntityCard.Status>
       </EntityCard.Header>
       <EntityCard.Body>
+        {highlighted && <Typography variant="overline" color="primary.dark" sx={{ display: 'block', fontWeight: 700, lineHeight: 1.5 }}>
+          {trip.status === 'IN_PROGRESS' ? 'Viagem em andamento' : 'Próxima viagem'}
+        </Typography>}
         <Typography variant="body2">Viagem #{trip.id}</Typography>
         <Typography variant="body2">Origem: {trip.origin}</Typography>
         <Typography variant="body2">Início agendado: {formatDateTime(trip.scheduledStart)}</Typography>
@@ -151,7 +157,7 @@ function TripCard({ trip, disabled, onAction }: TripCardProps) {
           onClick={onAction}
           disabled={disabled}
           aria-label={`${ACTION_LABELS[action]} #${trip.id} para ${trip.destination}`}
-          sx={{ minHeight: 44, minWidth: 44 }}
+          sx={{ minHeight: 44, minWidth: 44, width: { xs: '100%', sm: 'auto' } }}
         >
           {ACTION_LABELS[action]}
         </Button>

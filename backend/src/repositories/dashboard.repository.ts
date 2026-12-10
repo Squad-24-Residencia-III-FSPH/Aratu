@@ -316,7 +316,7 @@ export class DashboardRepository implements DashboardRepositoryContract {
     return result.rows
   }
 
-  /** Ordens SVO abertas no período e tempo médio, em minutos, do recebimento do chamado até a coleta. */
+  /** Ordens SVO abertas no período e tempo médio, em minutos, da abertura da ordem até a coleta. */
   async svoIndicators(period: DashboardPeriod, vehicleId: string | null): Promise<DashboardSvoIndicators> {
     const result = await this.pool.query<DashboardSvoIndicators>(
       `WITH bounds AS (
@@ -325,10 +325,9 @@ export class DashboardRepository implements DashboardRepositoryContract {
        )
        SELECT count(*)::int AS "ordersOpened",
               count(o.collected_at)::int AS "ordersCollected",
-              ROUND(avg(EXTRACT(EPOCH FROM (o.collected_at - oc.received_at)) / 60)
+              ROUND(avg(EXTRACT(EPOCH FROM (o.collected_at - o.opened_at)) / 60)
                       FILTER (WHERE o.collected_at IS NOT NULL), 1)::float8 AS "averageMinutesToCollection"
-         FROM svo.execution_orders o
-         JOIN svo.occurrences oc ON oc.id = o.occurrence_id
+        FROM svo.execution_orders o
         CROSS JOIN bounds b
         WHERE o.opened_at >= b.start_at AND o.opened_at < b.end_at
           AND ($3::bigint IS NULL OR o.vehicle_id = $3)`,

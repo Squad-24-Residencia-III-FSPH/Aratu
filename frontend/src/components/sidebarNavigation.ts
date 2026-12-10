@@ -7,7 +7,6 @@ import { FUELINGS_PATH } from '../fuelings/fuelingAccess.ts'
 import { TRIP_CONFIRMATION_PATH } from '../trips/tripConfirmationTypes.ts'
 import { TRIP_AGENDA_PATH } from '../trips/tripAgendaTypes.ts'
 import { SERVICE_TYPES_PATH } from '../services/fleetServicesAccess.ts'
-import { TRIP_SCHEDULING_PATH } from '../trips/tripSchedulingAccess.ts'
 import { SVO_ORDERS_PATH, SVO_TEAM_ORDERS_PATH } from '../svo/svoOrderTypes.ts'
 import { SVO_OCCURRENCES_PATH } from '../svo/svoOccurrenceTypes.ts'
 import { SVO_TEAMS_PATH } from '../svo/svoTeamTypes.ts'
@@ -36,6 +35,7 @@ export type SidebarIconName =
   | 'reports'
   | 'menu'
   | 'add'
+  | 'notifications'
 
 export interface SidebarMenuItem {
   label: string
@@ -129,7 +129,6 @@ const FLEET_MANAGER_NAVIGATION: SidebarNavigation = {
         { label: 'Multas', icon: 'warnings', behavior: 'link', path: FINES_PATH },
         { label: 'Motoristas', icon: 'drivers', behavior: 'link', path: DRIVERS_PATH },
         { label: 'Serviços', icon: 'serviceTypes', behavior: 'link', path: SERVICE_TYPES_PATH },
-        { label: 'Agendar', icon: 'trips', behavior: 'link', path: TRIP_SCHEDULING_PATH },
         { label: 'Manutenção', icon: 'maintenance', behavior: 'link', path: MAINTENANCE_PATH },
         { label: 'Abastecimentos', icon: 'fuel', behavior: 'link', path: FUELINGS_PATH },
       ],
@@ -218,11 +217,10 @@ const PERMISSION_NAVIGATION: readonly { section: string; item: SidebarMenuItem; 
   { section: 'OPERAÇÃO', item: { label: 'Solicitações', icon: 'requests', behavior: 'link', path: REQUEST_ANALYSIS_PATH }, permissions: ['requests:read:all', 'requests:return', 'requests:reject', 'requests:approve-and-schedule'] },
   { section: 'OPERAÇÃO', item: { label: 'Agenda', icon: 'trips', behavior: 'link', path: TRIP_AGENDA_PATH }, permissions: ['trips:read:all'] },
   { section: 'OPERAÇÃO', item: { label: 'Conferência', icon: 'confirmTrips', behavior: 'link', path: TRIP_CONFIRMATION_PATH }, permissions: ['trips:confirm', 'trips:read:all'] },
-  { section: 'OPERAÇÃO', item: { label: 'Agendar', icon: 'trips', behavior: 'link', path: TRIP_SCHEDULING_PATH }, permissions: ['requests:approve-and-schedule', 'trips:availability:read'] },
   { section: 'OPERAÇÃO', item: { label: 'Painel', icon: 'dashboard', behavior: 'link', path: GESTOR_DASHBOARD_PATH }, permissions: ['dashboard:read'] },
   { section: 'SVO', item: { label: 'Solicitações', icon: 'requests', behavior: 'link', path: SVO_OCCURRENCES_PATH }, permissions: ['svo:occurrences:read'] },
   { section: 'SVO', item: { label: 'Ordens', icon: 'trips', behavior: 'link', path: SVO_ORDERS_PATH }, permissions: ['svo:orders:read:all', 'svo:orders:manage'] },
-  { section: 'SVO', item: { label: 'Ordens da equipe', icon: 'trips', behavior: 'link', path: SVO_TEAM_ORDERS_PATH }, permissions: ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'] },
+  { section: 'SVO', item: { label: 'Ordens da equipe', icon: 'trips', behavior: 'link', path: SVO_TEAM_ORDERS_PATH }, permissions: ['svo:orders:read:assigned'] },
   { section: 'SVO', item: { label: 'Equipes', icon: 'users', behavior: 'link', path: SVO_TEAMS_PATH }, permissions: ['svo:teams:read', 'svo:teams:manage'] },
   { section: 'FROTA', item: { label: 'Veículos', icon: 'vehicles', behavior: 'link', path: VEHICLES_PATH }, permissions: ['vehicles:read'] },
   { section: 'FROTA', item: { label: 'Motoristas', icon: 'drivers', behavior: 'link', path: DRIVERS_PATH }, permissions: ['drivers:read'] },
@@ -246,7 +244,7 @@ function permissionNavigation(profile: Profile | null, permissions: readonly str
     personalItems.push({ label: 'Minhas viagens', icon: 'trips', behavior: 'link', path: PROFILE_HOMES.MOTORISTA.path })
   }
   if (profile === 'GESTOR' && granted.has('dashboard:read')) {
-    personalItems.unshift({ label: 'Início', icon: 'home', behavior: 'link', path: GESTOR_DASHBOARD_PATH })
+    personalItems.unshift({ label: 'Início', icon: 'home', behavior: 'link', path: PROFILE_HOMES.GESTOR.path })
   }
   const groups = [...new Set(visible.map(({ section }) => section))]
   const sections = groups.map((label) => ({

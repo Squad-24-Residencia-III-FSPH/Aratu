@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Tab, Tabs, TextField, Typography, useTheme } from '@mui/material'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Tab, Tabs, TextField, Typography, useTheme } from '@mui/material'
 import { useSearchParams } from 'react-router-dom'
 import DataTable from '../components/ui/DataTable'
 import FilterBar from '../components/ui/FilterBar'
@@ -7,17 +7,17 @@ import PageHeader from '../components/ui/PageHeader'
 import StateFeedback from '../components/ui/StateFeedback'
 import { useAuth } from '../auth/useAuth'
 import { hasPermission } from '../auth/access'
-import { AuditAccessDenied, AuditRequestError, AUDIT_MAX_PERIOD_DAYS, AUDIT_TIME_ZONE, nextCivilDate, readAuditHistory, readAuditLogs, validateAuditFilters } from '../services/auditLogs'
+import { AuditAccessDenied, AuditRequestError, AUDIT_TIME_ZONE, nextCivilDate, readAuditHistory, readAuditLogs, validateAuditFilters } from '../services/auditLogs'
 import type { AuditEntityType, AuditFilters, AuditHistoryEntry, AuditHistoryPage, AuditLog, AuditPage } from '../services/auditLogs'
 
 const empty: AuditFilters = { from: '', to: '', userId: '', operation: '', table: '', recordId: '' }
 const fields = [
-  { key: 'from', label: 'Data inicial', type: 'date', helper: undefined },
-  { key: 'to', label: 'Data final', type: 'date', helper: 'Inclui este dia; a API usa o dia seguinte como limite exclusivo.' },
-  { key: 'userId', label: 'ID do usuário', type: 'text', helper: 'Informe um número inteiro positivo.' },
-  { key: 'operation', label: 'Ação', type: 'text', helper: 'Ex.: CREATE, UPDATE, STATUS_CHANGE.' },
-  { key: 'table', label: 'Entidade', type: 'text', helper: 'Formato schema.tabela, ex.: fleet.vehicles.' },
-  { key: 'recordId', label: 'ID do registro', type: 'text', helper: 'Informe junto com a entidade.' },
+  { key: 'from', label: 'Data inicial', type: 'date' },
+  { key: 'to', label: 'Data final', type: 'date' },
+  { key: 'userId', label: 'ID do usuário', type: 'text' },
+  { key: 'operation', label: 'Ação', type: 'text' },
+  { key: 'table', label: 'Entidade', type: 'text' },
+  { key: 'recordId', label: 'ID do registro', type: 'text' },
 ] as const
 const auditEntities: { value: AuditEntityType; label: string }[] = [
   { value: 'vehicle', label: 'Veículo' }, { value: 'driver', label: 'Motorista' }, { value: 'service', label: 'Tipo de serviço' },
@@ -25,7 +25,7 @@ const auditEntities: { value: AuditEntityType; label: string }[] = [
   { value: 'maintenance-order', label: 'Ordem de manutenção' }, { value: 'fueling', label: 'Abastecimento' },
   { value: 'fine', label: 'Multa' }, { value: 'vehicle-document', label: 'Documento do veículo' },
   { value: 'svo-occurrence', label: 'Solicitação SVO' }, { value: 'svo-order', label: 'Ordem SVO' },
-  { value: 'svo-team', label: 'Equipe SVO' }, { value: 'user', label: 'Usuário' }, { value: 'profile', label: 'Perfil de acesso' },
+  { value: 'svo-team', label: 'Equipe SVO' }, { value: 'user', label: 'Usuários' }, { value: 'profile', label: 'Perfil de acesso' },
 ]
 const auditEntityTables: Record<AuditEntityType, string> = {
   vehicle: 'fleet.vehicles', driver: 'fleet.drivers', service: 'fleet.services',
@@ -40,12 +40,11 @@ const operationLabels: Record<string, string> = {
   CREATE: 'Cadastro criado', UPDATE: 'Registro atualizado', DELETE: 'Registro removido',
   STATUS_CHANGE: 'Situação alterada', LOGIN_SUCCESS: 'Login realizado',
   LOGIN_FAILURE: 'Tentativa de login sem sucesso', LOGIN_INACTIVE: 'Tentativa de login em conta desativada',
-  LOGOUT: 'Logout realizado',
+  LOGOUT: 'Logout realizado', EXPORT: 'Relatório exportado',
 }
-const tableLabels: Record<string, string> = {
-  'auth.users': 'Usuários', 'audit.logs': 'Registros de auditoria',
-  'fleet.vehicles': 'Veículos', 'fleet.drivers': 'Motoristas', 'fleet.services': 'Tipos de serviço',
-}
+const entityLabels = Object.fromEntries(auditEntities.map(entity => [auditEntityTables[entity.value], entity.label])) as Record<string, string>
+const operationOptions = Object.entries(operationLabels)
+const entityOptions = auditEntities.map(entity => ({ value: auditEntityTables[entity.value], label: entity.label }))
 
 function actorSnapshotEmail(snapshot: unknown): string | null {
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return null
@@ -59,7 +58,7 @@ function actorName(log: AuditLog): string {
 
 function summary(log: AuditLog): string {
   const action = operationLabels[log.operation] ?? 'Operação registrada'
-  const entity = tableLabels[log.table] ?? log.table.split('.').at(-1)?.replaceAll(/[_-]/g, ' ') ?? log.table
+  const entity = entityLabels[log.table] ?? log.table.split('.').at(-1)?.replaceAll(/[_-]/g, ' ') ?? log.table
   return `${action} em ${entity}`
 }
 
@@ -194,7 +193,6 @@ export default function AuditLogsPage() {
     <Box sx={{ width: '100%', minWidth: 0, '& :is(button, a, pre):focus-visible': { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: 2 } }}>
       <PageHeader title="Registros de auditoria"
         description="Consulte operações ou eventos de um registro. Os dados sensíveis são protegidos pela API." />
-      <Typography color="text.secondary" sx={{ mb: 2 }}>Horário de Maceió ({AUDIT_TIME_ZONE}). O período pode abranger até {AUDIT_MAX_PERIOD_DAYS} dias.</Typography>
       {(canReadOperations || canReadHistory) && <Tabs value={view} onChange={(_, value: 'operations' | 'record') => changeView(value)} aria-label="Tipo de consulta de auditoria" sx={{ mb: 2 }}>
         {canReadOperations && <Tab value="operations" label="Operações" />}
         {canReadHistory && <Tab value="record" label="Histórico do registro" />}
@@ -209,17 +207,19 @@ export default function AuditLogsPage() {
         load({ ...draft, to: draft.to ? nextCivilDate(draft.to) : '' })
       }}>
         <FilterBar label="Filtros da auditoria">
-          {fields.map(({ key, label, type, helper }) => (
-            <TextField key={key} id={id + key} label={label} type={type} value={draft[key]}
+          {fields.map(({ key, label, type }) => (
+            <TextField key={key} id={id + key} label={label} type={type} select={key === 'operation' || key === 'table'} value={draft[key]}
               error={filterError?.field === key}
-              helperText={filterError?.field === key ? <span role="alert">{filterError.message}</span> : helper}
-              placeholder={key === 'operation' ? 'CREATE' : key === 'table' ? 'fleet.vehicles' : undefined}
+              helperText={filterError?.field === key ? <span role="alert">{filterError.message}</span> : undefined}
               slotProps={{ inputLabel: { shrink: true } }}
               sx={{ minWidth: 0, width: { xs: '100%', sm: 180 } }}
               onChange={event => {
                 if (filterError?.field === key) setFilterError(null)
                 setDraft({ ...draft, [key]: event.target.value })
-              }} />
+              }}>
+              {key === 'operation' && [<MenuItem key="all" value="">Todas as ações</MenuItem>, ...operationOptions.map(([value, optionLabel]) => <MenuItem key={value} value={value}>{optionLabel}</MenuItem>)]}
+              {key === 'table' && [<MenuItem key="all" value="">Todos os tipos</MenuItem>, ...entityOptions.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)]}
+            </TextField>
           ))}
           <Button type="submit" variant="contained">Aplicar filtros</Button>
           <Button color="inherit" onClick={() => { setDraft(empty); setFilterError(null); load(empty) }}>Limpar filtros</Button>
@@ -237,8 +237,8 @@ export default function AuditLogsPage() {
           onRowClick={setSelected} columns={[
             { key: 'date', header: 'Data e hora', render: row => <time dateTime={row.registeredAt}>{formatDate(row.registeredAt)}</time> },
             { key: 'user', header: 'Usuário', render: row => actorName(row) },
-            { key: 'action', header: 'Ação', render: row => row.operation },
-            { key: 'entity', header: 'Entidade', render: row => row.table },
+            { key: 'action', header: 'Ação', render: row => operationLabels[row.operation] ?? row.operation },
+            { key: 'entity', header: 'Tipo de registro', render: row => entityLabels[row.table] ?? row.table },
           ]}
           renderActions={row => <Button color="inherit" aria-label={'Ver detalhes do registro ' + row.id}
             onClick={event => { event.stopPropagation(); setSelected(row) }}>Ver detalhes</Button>} />
@@ -273,7 +273,7 @@ export default function AuditLogsPage() {
             </TextField>
             <TextField id={id + 'historyRecordId'} label="ID do registro" value={historyDraft.recordId}
               error={filterError?.field === 'recordId'}
-              helperText={filterError?.field === 'recordId' ? <span role="alert">{filterError.message}</span> : 'Informe o identificador numérico do cadastro.'}
+              helperText={filterError?.field === 'recordId' ? <span role="alert">{filterError.message}</span> : undefined}
               sx={{ minWidth: 180 }} onChange={event => setHistoryDraft({ ...historyDraft, recordId: event.target.value })} />
             <TextField id={id + 'historyFrom'} label="Data inicial" type="date" value={historyDraft.from}
               slotProps={{ inputLabel: { shrink: true } }} sx={{ minWidth: 170 }}
@@ -318,8 +318,8 @@ export default function AuditLogsPage() {
           <DialogContent sx={{ overflowWrap: 'anywhere' }}>
             <Box component="dl">
               {[
-                ['Data e hora', `${formatDate(selected.registeredAt)} (Horário de Maceió — ${AUDIT_TIME_ZONE})`],
-                ['Usuário', actorName(selected)], ['Ação', selected.operation], ['Entidade', selected.table],
+                ['Data e hora', formatDate(selected.registeredAt)],
+                ['Usuário', actorName(selected)], ['Ação', operationLabels[selected.operation] ?? selected.operation], ['Tipo de registro', entityLabels[selected.table] ?? selected.table],
                 ['ID do registro', selected.recordId ?? 'Não informado'],
                 ['Resumo', summary(selected)],
               ].map(([label, value]) => <Box key={label} sx={{ mb: 1 }}><Typography component="dt" sx={{ fontWeight: 700 }}>{label}</Typography><Typography component="dd" sx={{ m: 0 }}>{value}</Typography></Box>)}

@@ -66,17 +66,17 @@ test('perfis sem acesso ao SVO não recebem nem disparam as consultas do SVO', a
   assert.equal(summary.svo, undefined)
   assert.equal(indicators.svo, undefined)
   assert.equal(context.calls.svo, 0)
-  assert.deepEqual(indicators.pendingValidation, ['averageConsumptionKmPerLiter'])
+  assert.deepEqual(indicators.pendingValidation, [])
 })
 
-test('indicators separa os totais das linhas e lista as propostas pendentes', async () => {
+test('indicators separa os totais das linhas e retorna os cálculos validados', async () => {
   const context = setup()
   const indicators = await context.service.getIndicators({ from: '2026-11-01', to: '2026-12-01', vehicleId: '1' }, SVO_DASHBOARD_PERMISSION)
   assert.deepEqual(indicators.period, { from: '2026-11-01', to: '2026-12-01' })
   assert.equal('totals' in (indicators.vehicles[0] ?? {}), false)
   assert.deepEqual(indicators.totals, totals)
   assert.equal(context.calls.vehicleId, '1')
-  assert.deepEqual(indicators.pendingValidation, ['averageConsumptionKmPerLiter', 'svo.averageMinutesToCollection'])
+  assert.deepEqual(indicators.pendingValidation, [])
 })
 
 test('sem veículos no período os totais são zero e o consumo é nulo', async () => {
