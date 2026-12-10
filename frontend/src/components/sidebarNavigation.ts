@@ -7,7 +7,7 @@ import { FUELINGS_PATH } from '../fuelings/fuelingAccess.ts'
 import { TRIP_CONFIRMATION_PATH } from '../trips/tripConfirmationTypes.ts'
 import { TRIP_AGENDA_PATH } from '../trips/tripAgendaTypes.ts'
 import { SERVICE_TYPES_PATH } from '../services/fleetServicesAccess.ts'
-import { SVO_ORDERS_PATH } from '../svo/svoOrderTypes.ts'
+import { SVO_ORDERS_PATH, SVO_TEAM_ORDERS_PATH } from '../svo/svoOrderTypes.ts'
 import { SVO_OCCURRENCES_PATH } from '../svo/svoOccurrenceTypes.ts'
 import { SVO_TEAMS_PATH } from '../svo/svoTeamTypes.ts'
 import { REQUEST_ANALYSIS_PATH } from '../requests/requestAccess.ts'
@@ -196,9 +196,9 @@ const SVO_TEAM_NAVIGATION: SidebarNavigation = {
   sections: [{
     label: 'EXECUÇÃO SVO',
     spaced: false,
-    items: [{ label: 'Ordens', icon: 'requests', behavior: 'link', path: SVO_ORDERS_PATH }],
+    items: [{ label: 'Ordens da equipe', icon: 'requests', behavior: 'link', path: SVO_TEAM_ORDERS_PATH }],
   }],
-  mobileItems: [{ label: 'Ordens', icon: 'requests', behavior: 'link', path: SVO_ORDERS_PATH }],
+  mobileItems: [{ label: 'Ordens da equipe', icon: 'requests', behavior: 'link', path: SVO_TEAM_ORDERS_PATH }],
   showDividerAfterTop: false,
 }
 
@@ -219,7 +219,8 @@ const PERMISSION_NAVIGATION: readonly { section: string; item: SidebarMenuItem; 
   { section: 'OPERAÇÃO', item: { label: 'Conferência', icon: 'confirmTrips', behavior: 'link', path: TRIP_CONFIRMATION_PATH }, permissions: ['trips:confirm', 'trips:read:all'] },
   { section: 'OPERAÇÃO', item: { label: 'Painel', icon: 'dashboard', behavior: 'link', path: GESTOR_DASHBOARD_PATH }, permissions: ['dashboard:read'] },
   { section: 'SVO', item: { label: 'Solicitações', icon: 'requests', behavior: 'link', path: SVO_OCCURRENCES_PATH }, permissions: ['svo:occurrences:read'] },
-  { section: 'SVO', item: { label: 'Ordens', icon: 'trips', behavior: 'link', path: SVO_ORDERS_PATH }, permissions: ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'] },
+  { section: 'SVO', item: { label: 'Ordens', icon: 'trips', behavior: 'link', path: SVO_ORDERS_PATH }, permissions: ['svo:orders:read:all', 'svo:orders:manage'] },
+  { section: 'SVO', item: { label: 'Ordens da equipe', icon: 'trips', behavior: 'link', path: SVO_TEAM_ORDERS_PATH }, permissions: ['svo:orders:read:assigned'] },
   { section: 'SVO', item: { label: 'Equipes', icon: 'users', behavior: 'link', path: SVO_TEAMS_PATH }, permissions: ['svo:teams:read', 'svo:teams:manage'] },
   { section: 'FROTA', item: { label: 'Veículos', icon: 'vehicles', behavior: 'link', path: VEHICLES_PATH }, permissions: ['vehicles:read'] },
   { section: 'FROTA', item: { label: 'Motoristas', icon: 'drivers', behavior: 'link', path: DRIVERS_PATH }, permissions: ['drivers:read'] },

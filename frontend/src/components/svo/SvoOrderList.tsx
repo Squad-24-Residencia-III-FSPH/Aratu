@@ -28,7 +28,7 @@ const FOCUS_SX = { '& :focus-visible': { outline: '2px solid', outlineColor: 'te
 export default function SvoOrderList({ api, operational, canFilterTeams = false }: SvoOrderListProps) {
   const state = useSvoOrders(api, operational)
   const [teamFilter, setTeamFilter] = useState('')
-  const title = operational ? 'Ordens da equipe' : 'Ordens SVO'
+  const title = operational ? 'Ordens da equipe' : 'Acompanhamento de ordens'
   const teamOptions = useMemo(() => {
     const teams = new Map((state.orders ?? []).map((order) => [order.teamId, order.current.teamName]))
     return [...teams].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([value, label]) => ({ value, label }))

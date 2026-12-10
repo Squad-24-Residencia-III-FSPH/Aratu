@@ -20,6 +20,7 @@ import MyTripsPage from './pages/myTripsPage/MyTripsPage';
 import TripConfirmationPage from './pages/tripConfirmationPage/TripConfirmationPage';
 import TripAgendaPage from './pages/tripAgendaPage/TripAgendaPage';
 import SvoOrdersPage from './pages/svoOrdersPage/SvoOrdersPage';
+import SvoTeamOrdersPage from './pages/svoOrdersPage/SvoTeamOrdersPage';
 import RequestAnalysisPage from './pages/requestAnalysisPage/RequestAnalysisPage';
 import ReportsPage from './pages/reportsPage/ReportsPage';
 import AuditLogsPage from './pages/AuditLogsPage';
@@ -113,6 +114,7 @@ function PrivateRoute() {
   if (decision.kind === 'trip-scheduling') return <Layout><TripAgendaPage initialView="scheduling" /></Layout>
   if (decision.kind === 'dashboard') return <Layout><GestorDashboardPage /></Layout>
   if (decision.kind === 'svo-orders') return <Layout><SvoOrdersPage /></Layout>
+  if (decision.kind === 'svo-team-orders') return <Layout><SvoTeamOrdersPage /></Layout>
   if (decision.kind === 'svo-notifications') return <Layout><SvoNotificationsPage /></Layout>
   if (decision.kind === 'request-analysis') return <Layout><RequestAnalysisPage /></Layout>
   return (
