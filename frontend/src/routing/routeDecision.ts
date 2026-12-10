@@ -40,7 +40,6 @@ type RouteDecision =
   | { kind: 'service-types'; profile: Profile | null }
   | { kind: 'trip-scheduling'; profile: Profile | null }
   | { kind: 'svo-orders'; profile: Profile | null }
-  | { kind: 'svo-team-orders'; profile: Profile | null }
   | { kind: 'svo-notifications'; profile: Profile | null }
   | { kind: 'svo-occurrences'; profile: Profile | null }
   | { kind: 'svo-teams'; profile: Profile | null }
@@ -91,14 +90,14 @@ export function resolveRoute(session: AuthSession | null, path: string, now = Da
   }
   if (path === SVO_TEAM_ORDERS_PATH) {
     return hasAnyPermission(session, ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'])
-      ? { kind: 'svo-team-orders', profile } : { kind: 'redirect', to: home }
+      ? { kind: 'svo-orders', profile } : { kind: 'redirect', to: home }
   }
   if (path === SVO_NOTIFICATIONS_PATH) {
     return hasAnyPermission(session, ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'])
       ? { kind: 'svo-notifications', profile } : { kind: 'redirect', to: home }
   }
   if (path === SVO_ORDERS_PATH) {
-    return hasAnyPermission(session, ['svo:orders:read:all', 'svo:orders:manage'])
+    return hasAnyPermission(session, ['svo:orders:read:assigned', 'svo:orders:read:all', 'svo:orders:manage'])
       ? { kind: 'svo-orders', profile } : { kind: 'redirect', to: home }
   }
   if (path === VEHICLE_DOCUMENTS_PATH) {

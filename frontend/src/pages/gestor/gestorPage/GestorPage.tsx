@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { ArrowForwardRounded } from '@mui/icons-material'
-import { Badge, Box, Button, Chip, Grid, Paper, Stack, Typography } from '@mui/material'
+import { Badge, Box, Button, Grid, Paper, Stack, Typography } from '@mui/material'
 import { useAuth } from '../../../auth/useAuth'
 import { getSidebarNavigation } from '../../../components/sidebarNavigation'
 import type { SidebarIconName } from '../../../components/sidebarNavigation'
@@ -14,10 +14,9 @@ import { FINES_PATH } from '../../../fines/fineTypes'
 import { VEHICLE_DOCUMENTS_PATH } from '../../../vehicleDocuments/vehicleDocumentTypes'
 import { TRIP_AGENDA_PATH } from '../../../trips/tripAgendaTypes'
 import { TRIP_CONFIRMATION_PATH } from '../../../trips/tripConfirmationTypes'
-import { TRIP_SCHEDULING_PATH } from '../../../trips/tripSchedulingAccess'
 import { REQUEST_ANALYSIS_PATH } from '../../../requests/requestAccess'
 import { SVO_OCCURRENCES_PATH } from '../../../svo/svoOccurrenceTypes'
-import { SVO_ORDERS_PATH, SVO_TEAM_ORDERS_PATH } from '../../../svo/svoOrderTypes'
+import { SVO_ORDERS_PATH } from '../../../svo/svoOrderTypes'
 import { SVO_TEAMS_PATH } from '../../../svo/svoTeamTypes'
 import { VEHICLES_PATH } from '../../../vehicles/vehicleAccess'
 import { DRIVERS_PATH } from '../../../drivers/driverAccess'
@@ -69,12 +68,10 @@ function moduleMetrics(path: string, summary: DashboardSummary | null, demoPrevi
 
 const MODULE_SUMMARIES: Record<string, string> = {
   [REQUEST_ANALYSIS_PATH]: 'Revise pedidos de viagem e acompanhe o que aguarda análise.',
-  [TRIP_AGENDA_PATH]: 'Consulte viagens programadas, em andamento e concluídas.',
+  [TRIP_AGENDA_PATH]: 'Consulte a agenda e agende novas viagens em um só lugar.',
   [TRIP_CONFIRMATION_PATH]: 'Confira os dados das viagens finalizadas pelos motoristas.',
-  [TRIP_SCHEDULING_PATH]: 'Organize a alocação de veículos e motoristas para as viagens.',
   [SVO_OCCURRENCES_PATH]: 'Acompanhe as solicitações recebidas pelo atendimento SVO.',
   [SVO_ORDERS_PATH]: 'Consulte e gerencie as ordens de atendimento SVO.',
-  [SVO_TEAM_ORDERS_PATH]: 'Acompanhe as ordens encaminhadas às equipes SVO.',
   [SVO_TEAMS_PATH]: 'Consulte equipes, integrantes e plantões do SVO.',
   [VEHICLES_PATH]: 'Consulte a frota, disponibilidade e dados dos veículos.',
   [VEHICLE_DOCUMENTS_PATH]: 'Acompanhe documentos e prazos de regularização.',
@@ -124,9 +121,8 @@ export default function GestorPage() {
         title={`Olá, ${firstName}`}
         description="Acompanhe os principais dados e acesse rapidamente cada área da operação."
       />
-      {demoPreview && <Chip label="Dados demonstrativos" size="small" sx={{ mb: 2, bgcolor: '#FF6B00', color: '#111827', fontWeight: 700 }} />}
       <Box component="section" aria-label="Módulos do Aratu">
-        <Grid container spacing={2}>
+        <Grid container spacing={{ xs: 1.5, sm: 2 }}>
           {cards.map(card => {
             const Icon = NAVIGATION_ICONS[card.icon]
             const titleId = `home-module-${card.path.replaceAll(/[^a-zA-Z0-9]+/g, '-')}`
@@ -139,8 +135,8 @@ export default function GestorPage() {
                   aria-labelledby={titleId}
                   sx={{
                     height: '100%',
-                    minHeight: 252,
-                    p: 2,
+                    minHeight: { xs: 0, sm: 240 },
+                    p: { xs: 1.5, sm: 2 },
                     display: 'flex',
                     flexDirection: 'column',
                     borderRadius: 2,
@@ -149,26 +145,26 @@ export default function GestorPage() {
                     '&:hover': { transform: 'translateY(-2px)', borderColor: 'primary.main', boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)' },
                   }}
                 >
-                  <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', mb: 1.25 }}>
-                    <Box aria-hidden="true" sx={{ width: 40, height: 40, display: 'grid', placeItems: 'center', borderRadius: 1.5, bgcolor: 'rgba(255, 107, 0, 0.10)', color: 'primary.dark', flexShrink: 0 }}>
+                  <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', mb: 1.25, minWidth: 0 }}>
+                    <Box aria-hidden="true" sx={{ width: 40, height: 40, display: 'grid', placeItems: 'center', borderRadius: 1.5, bgcolor: 'primary.light', color: 'primary.dark', flexShrink: 0 }}>
                       <Badge badgeContent={notifications.unreadByHref[card.path] ?? 0} max={99} color="error" overlap="circular">
                         <Icon fontSize="small" />
                       </Badge>
                     </Box>
-                    <Typography variant="caption" sx={{ color: 'primary.dark', fontWeight: 700, letterSpacing: 0.4 }}>
+                    <Typography variant="caption" sx={{ color: 'primary.dark', fontWeight: 700, letterSpacing: 0.4, minWidth: 0, overflowWrap: 'anywhere' }}>
                       {card.section}
                     </Typography>
                   </Stack>
-                  <Typography id={titleId} component="h2" variant="h6" sx={{ fontWeight: 700, mb: 0.75 }}>
+                  <Typography id={titleId} component="h2" variant="h6" sx={{ fontWeight: 700, mb: 0.75, overflowWrap: 'anywhere' }}>
                     {card.label}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
+                  <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                     {MODULE_SUMMARIES[card.path] ?? `Consulte e acompanhe informações de ${card.label.toLocaleLowerCase('pt-BR')}.`}
                   </Typography>
                   {metrics.length > 0 && (
-                    <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+                    <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1.5, flexWrap: 'wrap' }}>
                       {metrics.map(metric => (
-                        <Box key={metric.label} sx={{ flex: 1, minWidth: 0, px: 1.25, py: 1, borderRadius: 1.5, bgcolor: '#f8fafc' }}>
+                        <Box key={metric.label} sx={{ flex: '1 1 128px', minWidth: 0, px: { xs: 1, sm: 1.25 }, py: 1, borderRadius: 1.5, bgcolor: '#f8fafc' }}>
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', lineHeight: 1.25 }}>{metric.label}</Typography>
                           <Typography variant="subtitle1" sx={{ mt: 0.25, fontWeight: 700, color: 'text.primary', overflowWrap: 'anywhere' }}>{metric.value}</Typography>
                         </Box>
@@ -180,7 +176,7 @@ export default function GestorPage() {
                     to={card.path}
                     variant="outlined"
                     endIcon={<ArrowForwardRounded aria-hidden="true" />}
-                    sx={{ mt: 1.5, alignSelf: 'flex-start' }}
+                    sx={{ mt: 1.5, alignSelf: { xs: 'stretch', sm: 'flex-start' } }}
                   >
                     Ver mais
                   </Button>

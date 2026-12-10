@@ -1,9 +1,3 @@
-/** Indicadores calculados como proposta, ainda pendentes de validação do cliente (FROTA-128). */
-export const PENDING_VALIDATION_INDICATORS = {
-  averageConsumption: 'averageConsumptionKmPerLiter',
-  svoTimeToCollection: 'svo.averageMinutesToCollection',
-} as const
-
 /** Intervalo máximo do período, igual ao dos relatórios gerenciais. */
 export const DASHBOARD_MAX_PERIOD_DAYS = 366
 

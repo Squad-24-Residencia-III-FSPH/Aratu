@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material'
+import type { IconButtonProps } from '@mui/material'
 import MoreVertIcon from '@mui/icons-material/MoreVert'
 
 export interface RowActionItem {
@@ -16,10 +17,12 @@ export interface RowActionsMenuProps {
   /** Nome que identifica o registro afetado pelo menu na tabela. */
   label: string
   actions: readonly RowActionItem[]
+  /** Cor do acionador para manter a hierarquia visual definida pela tela. */
+  color?: IconButtonProps['color']
 }
 
 /** Reúne comandos secundários sem alargar cada linha da consulta. */
-export default function RowActionsMenu({ label, actions }: RowActionsMenuProps) {
+export default function RowActionsMenu({ label, actions, color = 'default' }: RowActionsMenuProps) {
   const menuId = useId()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
 
@@ -33,6 +36,7 @@ export default function RowActionsMenu({ label, actions }: RowActionsMenuProps) 
     <>
       <IconButton
         aria-label={label}
+        color={color}
         aria-haspopup="menu"
         aria-controls={anchor ? menuId : undefined}
         aria-expanded={anchor ? 'true' : undefined}

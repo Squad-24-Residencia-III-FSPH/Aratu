@@ -28,6 +28,7 @@ import EditNoteIcon from '@mui/icons-material/EditNote'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import RouteOutlinedIcon from '@mui/icons-material/RouteOutlined'
+import DestinationMapPicker from '../../components/ui/DestinationMapPicker'
 import PageHeader from '../../components/ui/PageHeader'
 import StateFeedback from '../../components/ui/StateFeedback'
 import StatusChip from '../../components/ui/StatusChip'
@@ -294,8 +295,8 @@ export default function SolicitacaoPage() {
               </RequestFormSection>
               <RequestFormSection step="2" title="Defina o trajeto" description="Informe os locais de partida e chegada." icon={<PlaceOutlinedIcon />}>
                 <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
-                  <FormField label="Origem" value={values.origin} onChange={value => update('origin', value)} required placeholder="De onde será a partida?" />
-                  <FormField label="Destino" value={values.destination} onChange={value => update('destination', value)} required placeholder="Para onde será a viagem?" />
+                  <DestinationMapPicker label="Origem" value={values.origin} onChange={value => update('origin', value)} />
+                  <DestinationMapPicker value={values.destination} onChange={value => update('destination', value)} />
                 </Box>
               </RequestFormSection>
               <RequestFormSection step="3" title="Conte o objetivo" description="Essas informações ajudam o Gestor a analisar seu pedido." icon={<GroupsOutlinedIcon />}>
@@ -315,7 +316,7 @@ export default function SolicitacaoPage() {
                   <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Prévia do pedido</Typography>
                 </Stack>
                 <Typography sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-                  {values.origin.trim() || 'Origem'} <Box component="span" sx={{ color: 'primary.main', px: 0.75 }}>→</Box> {values.destination.trim() || 'Destino'}
+                  {values.origin.trim() || 'Origem'} <Box component="span" sx={{ color: 'primary.dark', px: 0.75 }}>→</Box> {values.destination.trim() || 'Destino'}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                   {values.requestedDate ? formatCalendarDate(values.requestedDate) : 'Data não definida'}

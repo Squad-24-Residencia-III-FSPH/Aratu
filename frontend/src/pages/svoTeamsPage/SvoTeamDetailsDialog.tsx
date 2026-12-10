@@ -1,5 +1,5 @@
 import {
-  Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, Stack, Typography,
 } from '@mui/material'
 import RowActionsMenu from '../../components/ui/RowActionsMenu'
 import StatusChip from '../../components/ui/StatusChip'
@@ -49,11 +49,11 @@ export default function SvoTeamDetailsDialog({
       <DialogContent dividers>
         <Stack spacing={2.5}>
           <Box component="section" aria-labelledby="svo-team-members-heading">
-            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: { xs: 'center', sm: 'space-between' }, alignItems: { xs: 'stretch', sm: 'center' }, mb: 1 }}>
               <Typography id="svo-team-members-heading" component="h2" variant="subtitle1">
                 Integrantes <Typography component="span" variant="body2" color="text.secondary">({members.length})</Typography>
               </Typography>
-              {canManage && <Button onClick={() => onAddMember(team)} disabled={!team.active} sx={{ minHeight: 44 }}>Adicionar integrante</Button>}
+              {canManage && <Button color="primary" variant="outlined" onClick={() => onAddMember(team)} disabled={!team.active} sx={{ minHeight: 44, alignSelf: { xs: 'center', sm: 'auto' } }}>Adicionar integrante</Button>}
             </Stack>
             {members.length === 0 ? (
               <Typography variant="body2" color="text.secondary">Nenhum integrante ativo associado.</Typography>
@@ -61,7 +61,7 @@ export default function SvoTeamDetailsDialog({
               <Stack divider={<Divider flexItem />}>
                 {members.map((member) => <Stack key={member.id} direction="row" spacing={1} sx={{ minHeight: 48, alignItems: 'center', justifyContent: 'space-between' }}>
                   <Typography variant="body2">{member.name}</Typography>
-                  {canManage && <RowActionsMenu label={`Ações do integrante ${member.name}, vínculo ${member.id}`} actions={[
+                  {canManage && <RowActionsMenu color="primary" label={`Ações do integrante ${member.name}, vínculo ${member.id}`} actions={[
                     { key: 'remove', label: 'Remover da equipe', danger: true, onSelect: () => onRemoveMember(team, member) },
                   ]} />}
                 </Stack>)}
@@ -72,9 +72,9 @@ export default function SvoTeamDetailsDialog({
           <Divider />
 
           <Box component="section" aria-labelledby="svo-team-shifts-heading">
-            <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: { xs: 'center', sm: 'space-between' }, alignItems: { xs: 'stretch', sm: 'center' }, mb: 1 }}>
               <Typography id="svo-team-shifts-heading" component="h2" variant="subtitle1">Plantões</Typography>
-              {canManage && <Button onClick={() => onCreateShift(team)} disabled={!team.active} sx={{ minHeight: 44 }}>Novo plantão</Button>}
+              {canManage && <Button color="primary" variant="outlined" onClick={() => onCreateShift(team)} disabled={!team.active} sx={{ minHeight: 44, alignSelf: { xs: 'center', sm: 'auto' } }}>Novo plantão</Button>}
             </Stack>
             {team.shifts.length === 0 ? (
               <Typography variant="body2" color="text.secondary">Nenhum plantão cadastrado.</Typography>
@@ -85,11 +85,11 @@ export default function SvoTeamDetailsDialog({
                   <Box>
                     <Typography variant="body2">{displayDate(shift.startsAt)} – {displayDate(shift.endsAt)}</Typography>
                     {shift.canceledAt && <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 0.5 }}>
-                      <Chip label="Cancelado" size="small" />
+                      <StatusChip label="Cancelado" tone="neutral" />
                       {shift.cancellationReason && <Typography variant="caption" color="text.secondary">{shift.cancellationReason}</Typography>}
                     </Stack>}
                   </Box>
-                  {canManage && !shift.canceledAt && <RowActionsMenu label={`Ações do plantão de ${displayDate(shift.startsAt)}`} actions={[
+                  {canManage && !shift.canceledAt && <RowActionsMenu color="primary" label={`Ações do plantão de ${displayDate(shift.startsAt)}`} actions={[
                     { key: 'edit', label: 'Editar plantão', onSelect: () => onEditShift(team, shift) },
                     { key: 'cancel', label: 'Cancelar plantão', danger: true, onSelect: () => onCancelShift(team, shift) },
                   ]} />}
@@ -99,8 +99,8 @@ export default function SvoTeamDetailsDialog({
           </Box>
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button onClick={onClose} sx={{ minHeight: 44 }}>Fechar</Button>
+      <DialogActions sx={{ p: 2, justifyContent: 'center' }}>
+        <Button color="primary" variant="outlined" onClick={onClose} sx={{ minHeight: 44, minWidth: { xs: '100%', sm: 150 }, maxWidth: { xs: '100%', sm: 220 } }}>Fechar</Button>
       </DialogActions>
     </Dialog>
   )

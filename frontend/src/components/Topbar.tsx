@@ -157,12 +157,13 @@ export default function Topbar({ isCompactViewport, navigationExpanded, onMenuTo
               px: { xs: 0.5, sm: 1.5 },
               gap: { xs: 0, sm: 1 },
               borderRadius: 2,
+              borderColor: '#FF6B00',
               '& .MuiButton-endIcon': { ml: { xs: 0, sm: 0.5 } },
               '& .MuiButton-endIcon svg': {
                 transition: 'transform 160ms ease',
                 transform: isMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
               },
-              '&:hover': { backgroundColor: 'rgba(17, 24, 39, 0.08)' },
+              '&:hover': { backgroundColor: 'rgba(17, 24, 39, 0.08)', borderColor: '#FF6B00' },
               '&.Mui-focusVisible': { outline: '2px solid #111827', outlineOffset: 2 },
             }}
           >

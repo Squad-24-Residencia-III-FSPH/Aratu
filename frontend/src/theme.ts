@@ -1,8 +1,12 @@
 import { createTheme } from '@mui/material/styles'
 
+const BRAND_ORANGE = '#FF6B00'
+const BRAND_ORANGE_DARK = '#b94700'
+const FOCUS_COLOR = '#111827'
+
 export const theme = createTheme({
   palette: {
-    primary: { main: '#FF6B00', dark: '#b94700', contrastText: '#111827' },
+    primary: { main: BRAND_ORANGE, light: '#fff1e6', dark: BRAND_ORANGE_DARK, contrastText: FOCUS_COLOR },
     secondary: { main: '#475569', dark: '#334155', contrastText: '#ffffff' },
     info: { main: '#1d4ed8', dark: '#1e40af', light: '#eff6ff', contrastText: '#ffffff' },
     success: { main: '#15803d', dark: '#166534', light: '#f0fdf4', contrastText: '#ffffff' },
@@ -23,27 +27,29 @@ export const theme = createTheme({
       styleOverrides: {
         root: {
           minHeight: 44,
-          border: '1px solid #FF6B00',
+          border: `1px solid ${BRAND_ORANGE_DARK}`,
           borderRadius: 8,
           paddingInline: 16,
           fontWeight: 600,
           transition: 'background-color 150ms ease, border-color 150ms ease, color 150ms ease',
           '@media (max-width:599.95px)': { minHeight: 48 },
-          '&.Mui-focusVisible': { outline: '2px solid #111827', outlineOffset: 2 },
+          '&.Mui-focusVisible': { outline: `2px solid ${FOCUS_COLOR}`, outlineOffset: 2 },
         },
         text: {
-          borderColor: '#FF6B00',
-          '&:hover': { borderColor: '#b94700', backgroundColor: 'rgba(255, 107, 0, 0.08)' },
+          color: BRAND_ORANGE_DARK,
+          borderColor: BRAND_ORANGE_DARK,
+          '&:hover': { borderColor: BRAND_ORANGE_DARK, backgroundColor: 'rgba(255, 107, 0, 0.08)' },
           '&.Mui-disabled': { color: '#6b7280', borderColor: '#9ca3af' },
         },
         outlined: {
-          borderColor: '#FF6B00',
-          '&:hover': { borderColor: '#b94700', backgroundColor: 'rgba(255, 107, 0, 0.08)' },
+          color: BRAND_ORANGE_DARK,
+          borderColor: BRAND_ORANGE_DARK,
+          '&:hover': { borderColor: BRAND_ORANGE_DARK, backgroundColor: 'rgba(255, 107, 0, 0.08)' },
           '&.Mui-disabled': { color: '#6b7280', borderColor: '#9ca3af' },
         },
         contained: {
-          borderColor: '#FF6B00',
-          '&:hover': { borderColor: '#b94700' },
+          borderColor: BRAND_ORANGE_DARK,
+          '&:hover': { borderColor: BRAND_ORANGE_DARK },
           '&.Mui-disabled': { color: '#4b5563', backgroundColor: '#e5e7eb', borderColor: '#9ca3af' },
         },
       },
@@ -53,7 +59,7 @@ export const theme = createTheme({
         root: {
           fontSize: '1rem',
           minHeight: 48,
-          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 2 },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 2, borderColor: BRAND_ORANGE_DARK },
         },
         notchedOutline: { borderColor: '#64748b' },
         input: {
@@ -67,9 +73,28 @@ export const theme = createTheme({
         root: {
           minWidth: 44,
           minHeight: 44,
-          '&.Mui-focusVisible': { outline: '2px solid #111827', outlineOffset: 2 },
+          '&.MuiIconButton-colorPrimary': { color: BRAND_ORANGE_DARK },
+          '&.Mui-focusVisible': { outline: `2px solid ${FOCUS_COLOR}`, outlineOffset: 2 },
         },
       },
+    },
+    MuiInputLabel: {
+      styleOverrides: { root: { '&.Mui-focused': { color: BRAND_ORANGE_DARK } } },
+    },
+    MuiTypography: {
+      variants: [{ props: { color: 'primary' }, style: { color: BRAND_ORANGE_DARK } }],
+    },
+    MuiSvgIcon: {
+      styleOverrides: { colorPrimary: { color: BRAND_ORANGE_DARK } },
+    },
+    MuiCheckbox: {
+      styleOverrides: { root: { '&.Mui-checked': { color: BRAND_ORANGE_DARK } } },
+    },
+    MuiRadio: {
+      styleOverrides: { root: { '&.Mui-checked': { color: BRAND_ORANGE_DARK } } },
+    },
+    MuiCircularProgress: {
+      styleOverrides: { root: { '&.MuiCircularProgress-colorPrimary': { color: BRAND_ORANGE_DARK } } },
     },
     MuiMenuItem: {
       styleOverrides: { root: { minHeight: 44 } },
@@ -88,7 +113,7 @@ export const theme = createTheme({
     },
     MuiCssBaseline: {
       styleOverrides: {
-        ':focus-visible': { outline: '2px solid #111827', outlineOffset: 2 },
+        ':focus-visible': { outline: `2px solid ${FOCUS_COLOR}`, outlineOffset: 2 },
         '::selection': { backgroundColor: 'rgba(255, 107, 0, 0.24)' },
       },
     },

@@ -81,7 +81,7 @@ export default function DataTable<T>({
           overflowX: 'auto',
           '&:focus-visible': {
             outline: '2px solid',
-            outlineColor: 'primary.main',
+            outlineColor: 'secondary.dark',
             outlineOffset: '-2px',
           },
         }}

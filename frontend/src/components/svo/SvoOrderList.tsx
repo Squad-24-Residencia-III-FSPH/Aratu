@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Alert, Box, Button, Stack, Typography } from '@mui/material'
 import type { ApiRequest } from '../../api/client'
@@ -17,7 +17,7 @@ import SvoOrderDetails from './SvoOrderDetails'
 import SvoOrderResultDialog from './SvoOrderResultDialog'
 
 /** A página configura a operação ou a consulta; a API fornece as ações efetivamente autorizadas. */
-interface SvoOrderListProps { api: ApiRequest; operational: boolean }
+interface SvoOrderListProps { api: ApiRequest; operational: boolean; canFilterTeams?: boolean }
 
 const FILTER_OPTIONS = [
   { value: 'ACTIVE', label: 'Ativas' },
@@ -25,9 +25,15 @@ const FILTER_OPTIONS = [
 ]
 const FOCUS_SX = { '& :focus-visible': { outline: '2px solid', outlineColor: 'text.primary', outlineOffset: 2 } }
 
-export default function SvoOrderList({ api, operational }: SvoOrderListProps) {
+export default function SvoOrderList({ api, operational, canFilterTeams = false }: SvoOrderListProps) {
   const state = useSvoOrders(api, operational)
-  const title = operational ? 'Ordens da equipe' : 'Acompanhamento de ordens'
+  const [teamFilter, setTeamFilter] = useState('')
+  const title = operational ? 'Ordens da equipe' : 'Ordens SVO'
+  const teamOptions = useMemo(() => {
+    const teams = new Map((state.orders ?? []).map((order) => [order.teamId, order.current.teamName]))
+    return [...teams].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([value, label]) => ({ value, label }))
+  }, [state.orders])
+  const visibleOrders = useMemo(() => (state.orders ?? []).filter((order) => !teamFilter || order.teamId === teamFilter), [state.orders, teamFilter])
   const headingId = useId()
   const resultRef = useRef<HTMLDivElement>(null)
   const listHeadingRef = useRef<HTMLHeadingElement>(null)
@@ -55,8 +61,9 @@ export default function SvoOrderList({ api, operational }: SvoOrderListProps) {
   function content() {
     if (state.orders === null) return state.loading
       ? <StateFeedback kind="loading" title="Carregando ordens..." />
-      : <StateFeedback kind="error" title="Não foi possível carregar as ordens." description={state.listError} actionLabel="Tentar novamente" onAction={() => { void state.reload() }} />
+      : <StateFeedback kind="error" centered title="Não foi possível carregar as ordens." description={state.listError} actionLabel="Tentar novamente" onAction={() => { void state.reload() }} />
     if (state.orders.length === 0) return <StateFeedback kind="empty"
+      centered
       title={state.filter === 'ACTIVE' ? (operational ? 'Nenhuma ordem ativa para sua equipe' : 'Nenhuma ordem ativa disponível')
         : state.filter ? 'Nenhuma ordem encontrada para esta situação' : operational ? 'Nenhuma ordem disponível para sua equipe' : 'Nenhuma ordem disponível'}
       actionLabel={state.filter ? 'Limpar filtro' : 'Atualizar'} onAction={() => { if (state.filter) state.changeFilter(''); else void state.reload() }} />
@@ -68,7 +75,7 @@ export default function SvoOrderList({ api, operational }: SvoOrderListProps) {
       '& > article': { display: 'flex', flexDirection: 'column', height: '100%', mb: 0 },
       '& > article .MuiCardActions-root': { mt: 'auto' },
     }}>
-      {state.orders.map((order) => <OrderCard key={order.id} order={order} operational={operational}
+      {visibleOrders.length === 0 ? <StateFeedback kind="empty" centered title="Nenhuma ordem encontrada para esta equipe." actionLabel="Limpar filtro" onAction={() => setTeamFilter('')} /> : visibleOrders.map((order) => <OrderCard key={order.id} order={order} operational={operational}
         disabled={busy || state.loading || state.stale || Boolean(state.uncertainId)}
         onDetail={(trigger) => { triggerRef.current = trigger; void state.openDetail(order.id) }}
         onAction={(action, trigger) => { triggerRef.current = trigger; state.openAction(order, action) }}
@@ -80,30 +87,34 @@ export default function SvoOrderList({ api, operational }: SvoOrderListProps) {
     '& .MuiChip-root': { height: 'auto', minHeight: 26, maxWidth: '100%' },
     '& .MuiChip-label': { whiteSpace: 'normal', py: 0.5 } }}>
     <PageHeader title={title}
-      description={operational ? 'Consulte suas ordens, confirme saída e chegada e registre o resultado do atendimento.' : 'Consulte as ordens e atualize a lista para acompanhar a equipe.'}
+      description={operational ? 'Consulte as ordens da sua equipe, confirme saída e chegada e registre o resultado do atendimento.' : 'Consulte as ordens e filtre por situação ou equipe para acompanhar a operação.'}
     />
     <FilterBar label="Filtros das ordens">
       <Box sx={{ flex: '1 1 240px', minWidth: { xs: '100%', sm: 210 } }}>
         <FormSelect label="Situação" value={state.filter} emptyLabel="Todas" displayEmpty options={FILTER_OPTIONS}
           disabled={busy} onChange={(value) => { if (value === '' || value === 'ACTIVE' || SVO_ORDER_STATUSES.some((status) => status === value)) state.changeFilter(value as typeof state.filter) }} />
       </Box>
-      <Button variant="contained" disabled={state.loading || busy} onClick={() => { void state.reload() }}>
+      {canFilterTeams && <Box sx={{ flex: '1 1 240px', minWidth: { xs: '100%', sm: 210 } }}>
+        <FormSelect label="Equipe" value={teamFilter} onChange={setTeamFilter} options={teamOptions} emptyLabel="Todas as equipes" displayEmpty disabled={busy || state.loading} />
+      </Box>}
+      <Button variant="contained" disabled={state.loading || busy} onClick={() => { void state.reload() }}
+        sx={{ alignSelf: { xs: 'stretch', md: 'center' }, minWidth: { sm: 132 }, minHeight: 48 }}>
         {state.loading && state.orders !== null ? 'Atualizando...' : 'Atualizar'}
       </Button>
     </FilterBar>
     <Box ref={resultRef} role="status" aria-live="polite" tabIndex={-1}>
       {state.result && <Alert severity="success" sx={{ mb: 2 }}>{state.result}</Alert>}
     </Box>
-    {state.orders !== null && state.stale && <StateFeedback kind="partial" title="A lista pode estar desatualizada."
+    {state.orders !== null && state.stale && <StateFeedback kind="partial" centered title="A lista pode estar desatualizada."
       description={state.listError} actionLabel="Atualizar consulta" onAction={() => { void state.reload() }} />}
-    {state.uncertainId && !state.draft && !state.resultDraft && <StateFeedback kind="partial" title={`O resultado da ordem #${state.uncertainId} é incerto.`}
+    {state.uncertainId && !state.draft && !state.resultDraft && <StateFeedback kind="partial" centered title={`O resultado da ordem #${state.uncertainId} é incerto.`}
       description="Consulte a situação antes de escolher uma nova ação." actionLabel="Consultar situação" onAction={() => { void state.reconcile() }} />}
     <Box component="section" aria-labelledby={headingId} aria-busy={state.loading}>
       <Stack direction="row" sx={{ mb: 2, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
         <Typography ref={listHeadingRef} id={headingId} component="h2" variant="h6" tabIndex={-1} sx={{ fontWeight: 700 }}>
           Ordens {state.filter === 'ACTIVE' ? '— Ativas' : state.filter ? `— ${SVO_ORDER_LABELS[state.filter]}` : '— Todas'}
         </Typography>
-        {state.orders && <Typography variant="body2" color="text.secondary">{state.orders.length} {state.orders.length === 1 ? 'ordem' : 'ordens'}</Typography>}
+        {state.orders && <Typography variant="body2" color="text.secondary" aria-live="polite">{visibleOrders.length} {visibleOrders.length === 1 ? 'ordem' : 'ordens'}</Typography>}
       </Stack>
       {content()}
     </Box>
@@ -116,7 +127,7 @@ export default function SvoOrderList({ api, operational }: SvoOrderListProps) {
       onConfirm={() => { void state.submit() }} onCancel={state.closeAction} autoFocusCancel>
       {draft.error && <Alert severity="error" sx={{ mt: 2 }}>{draft.error}</Alert>}
       {draft.blocked && !state.uncertainId && <Typography sx={{ mt: 1 }}>Volte à lista atualizada e escolha novamente a ação disponível.</Typography>}
-      {state.uncertainId && <Button color="inherit" disabled={busy} onClick={() => { void state.reconcile() }}>{state.reconciling ? 'Consultando...' : 'Consultar situação'}</Button>}
+      {state.uncertainId && <Button color="primary" variant="outlined" disabled={busy} onClick={() => { void state.reconcile() }}>{state.reconciling ? 'Consultando...' : 'Consultar situação'}</Button>}
     </ConfirmDialog>}
     {resultDraft && <SvoOrderResultDialog draft={resultDraft} submitting={state.submitting} reconciling={state.reconciling}
       uncertain={Boolean(state.uncertainId)} disabled={state.loading || state.stale || Boolean(state.uncertainId)}
@@ -168,11 +179,13 @@ function OrderCard({ order, operational, disabled, onDetail, onAction, onResult 
         )}
       </Box>
     </EntityCard.Body>
-    <EntityCard.Actions>
-      <Button variant="outlined" aria-label={`Ver detalhes da ordem #${order.id}`} onClick={(event) => onDetail(event.currentTarget)}>Ver detalhes</Button>
-      {operational && order.allowedTransitions.map((action) => <Button key={action} variant="contained" disabled={disabled}
+    <EntityCard.Actions sx={{ justifyContent: 'center', '& > :not(:first-of-type)': { ml: 0 }, '& > .MuiButton-root': {
+      flex: { xs: '1 1 100%', sm: '0 1 180px' }, minWidth: { xs: '100%', sm: 148 }, maxWidth: { xs: 'none', sm: 220 },
+    } }}>
+      <Button color="primary" variant="outlined" aria-label={`Ver detalhes da ordem #${order.id}`} onClick={(event) => onDetail(event.currentTarget)}>Ver detalhes</Button>
+      {operational && order.allowedTransitions.map((action) => <Button key={action} color="primary" variant="contained" disabled={disabled}
         aria-label={`${SVO_ACTION_LABELS[action]} da ordem #${order.id}`} onClick={(event) => onAction(action, event.currentTarget)}>{SVO_ACTION_LABELS[action]}</Button>)}
-      {operational && order.allowedResults.length > 0 && <Button variant="contained" disabled={disabled}
+      {operational && order.allowedResults.length > 0 && <Button color="primary" variant="contained" disabled={disabled}
         aria-label={`Encerrar ordem #${order.id}`} onClick={(event) => onResult(event.currentTarget)}>Encerrar</Button>}
     </EntityCard.Actions>
   </EntityCard>

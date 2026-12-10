@@ -33,6 +33,10 @@ export interface ConfirmDialogProps {
   paperSx?: SxProps<Theme>
   actionsSx?: SxProps<Theme>
   cancelSx?: SxProps<Theme>
+  /** Cor semântica da ação secundária quando o domínio precisa mantê-la no tema. */
+  cancelColor?: ButtonProps['color']
+  /** Variante visual da ação secundária; omitida, mantém o padrão anterior do diálogo. */
+  cancelVariant?: ButtonProps['variant']
   confirmSx?: SxProps<Theme>
   /** Permite que o domínio aplique seus tokens de contraste também ao diálogo portado. */
   sx?: SxProps<Theme>
@@ -60,6 +64,8 @@ export default function ConfirmDialog({
   paperSx,
   actionsSx,
   cancelSx,
+  cancelColor = 'inherit',
+  cancelVariant,
   confirmSx,
 }: ConfirmDialogProps) {
   const baseId = useId()
@@ -89,7 +95,8 @@ export default function ConfirmDialog({
         <Button
           onClick={onCancel}
           disabled={loading}
-          color="inherit"
+          color={cancelColor}
+          variant={cancelVariant}
           autoFocus={autoFocusCancel}
           sx={cancelSx ?? { minHeight: 44 }}
         >
